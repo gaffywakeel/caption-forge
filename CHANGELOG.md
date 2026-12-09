@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--offset SECONDS` shifts every caption later or earlier (#7)
 - Read WhisperX `word_segments` output; words without timings borrow their neighbours' times (#1)
 
 ## 0.1.0 (unreleased)

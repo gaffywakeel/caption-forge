@@ -1,16 +1,24 @@
 """Command-line interface: ``caption-forge``."""
 
 import argparse
+import math
 import sys
 from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
-from .align import estimate_words
+from .align import estimate_words, shift_words
 from .grouping import group_words
 from .presets import PRESETS, get_preset
 from .readers import InputFormatError, read_words
 from .writers import WRITERS
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise argparse.ArgumentTypeError(f"must be a finite number of seconds, got {text!r}")
+    return value
 
 
 def _add_output_args(p: argparse.ArgumentParser) -> None:
@@ -20,6 +28,13 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-words", type=int, help="max words per cue (preset default)")
     p.add_argument("--max-chars", type=int, help="max characters per cue (preset default)")
     p.add_argument("--max-gap", type=float, default=0.6, help="silence (s) that forces a new cue")
+    p.add_argument(
+        "--offset",
+        type=_finite_float,
+        default=0.0,
+        metavar="SECONDS",
+        help="shift every caption by this many seconds (negative moves them earlier)",
+    )
     p.add_argument("--font", help="override the preset font (ASS)")
     p.add_argument("--font-size", type=int, help="override the preset font size (ASS)")
     p.add_argument("--highlight-color", help="RGB hex for the active word (ASS)")
@@ -106,9 +121,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not words:
             print("caption-forge: no words found in input", file=sys.stderr)
             return 1
+        words = shift_words(words, args.offset)
+        if not words:
+            print("caption-forge: every word ends before 0 after --offset", file=sys.stderr)
+            return 1
         _emit(_render(words, args), args.output)
         return 0
-    except (InputFormatError, ValueError, OSError) as exc:
+    except (InputFormatError, ValueError, OSError, OverflowError) as exc:
         print(f"caption-forge: error: {exc}", file=sys.stderr)
         return 2
 
