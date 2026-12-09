@@ -1,0 +1,27 @@
+{
+  "segments": [
+    {
+      "start": 0.12,
+      "end": 2.9,
+      "text": " Caption forge turns 2024 timings into captions.",
+      "words": [
+        {"word": "Caption", "start": 0.12, "end": 0.48, "score": 0.91},
+        {"word": "forge", "start": 0.52, "end": 0.86, "score": 0.88},
+        {"word": "turns", "start": 0.9, "end": 1.2, "score": 0.95},
+        {"word": "2024"},
+        {"word": "timings", "start": 1.84, "end": 2.2, "score": 0.9},
+        {"word": "into", "start": 2.24, "end": 2.4, "score": 0.97},
+        {"word": "captions.", "start": 2.44, "end": 2.9, "score": 0.93}
+      ]
+    }
+  ],
+  "word_segments": [
+    {"word": "Caption", "start": 0.12, "end": 0.48, "score": 0.91},
+    {"word": "forge", "start": 0.52, "end": 0.86, "score": 0.88},
+    {"word": "turns", "start": 0.9, "end": 1.2, "score": 0.95},
+    {"word": "2024"},
+    {"word": "timings", "start": 1.84, "end": 2.2, "score": 0.9},
+    {"word": "into", "start": 2.24, "end": 2.4, "score": 0.97},
+    {"word": "captions.", "start": 2.44, "end": 2.9, "score": 0.93}
+  ]
+}

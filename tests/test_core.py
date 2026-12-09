@@ -40,6 +40,36 @@ class ReaderTests(unittest.TestCase):
         ws = parse_words(data)
         self.assertEqual([w.text for w in ws], ["Hello", "there!"])
 
+    def test_whisperx_word_segments(self):
+        data = json.loads((FIXTURES / "whisperx.json").read_text())
+        ws = parse_words(data)
+        self.assertEqual(
+            [w.text for w in ws],
+            ["Caption", "forge", "turns", "2024", "timings", "into", "captions."],
+        )
+        # "2024" has no times: it borrows the gap between its neighbours.
+        self.assertEqual(ws[3], Word("2024", 1.2, 1.84))
+
+    def test_whisperx_untimed_first_and_last_words(self):
+        ws = parse_words(
+            {
+                "word_segments": [
+                    {"word": "1"},
+                    {"word": "two", "start": 0.5, "end": 0.9},
+                    {"word": "3", "start": 1.0},
+                    {"word": "%"},
+                ]
+            }
+        )
+        self.assertEqual(
+            ws,
+            [Word("1", 0.5, 0.5), Word("two", 0.5, 0.9), Word("3", 1.0, 1.0), Word("%", 1.0, 1.0)],
+        )
+
+    def test_whisperx_without_any_timings_fails(self):
+        with self.assertRaises(InputFormatError):
+            parse_words({"word_segments": [{"word": "1"}, {"word": "2"}]})
+
     def test_sorted_by_start(self):
         ws = parse_words([{"text": "b", "start": 1, "end": 2}, {"text": "a", "start": 0, "end": 1}])
         self.assertEqual([w.text for w in ws], ["a", "b"])
