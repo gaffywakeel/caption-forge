@@ -4,6 +4,7 @@ Supported shapes (auto-detected):
 
 * A plain list:            ``[{"word"|"text": "hi", "start": 0.0, "end": 0.4}, ...]``
 * Whisper / faster-whisper: ``{"segments": [{"words": [...]}, ...]}``
+* WhisperX:                 ``{"word_segments": [{"word": "hi", "start": 0.0, "end": 0.4, "score": 0.9}, ...]}``
 * ElevenLabs Scribe:        ``{"words": [{"text": "hi", "start": 0, "end": 0.4, "type": "word"}, ...]}``
 """
 
@@ -32,10 +33,64 @@ def _word_from_dict(item: Any, index: int) -> Word:
     return Word(text=str(text).strip(), start=start, end=end)
 
 
+def _is_number(value: Any) -> bool:
+    try:
+        float(value)
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _fill_missing_times(items: List[Any]) -> List[Any]:
+    """Give words without ``start``/``end`` the times of their neighbours.
+
+    WhisperX cannot align some tokens (numbers, symbols) and leaves their
+    times out. Such a word starts where the previous word ended and ends
+    where the next timed word starts, so it keeps its place in the cue.
+    """
+    filled = [dict(w) if isinstance(w, dict) else w for w in items]
+    for i, item in enumerate(filled):
+        if not isinstance(item, dict):
+            continue
+        start, end = item.get("start"), item.get("end")
+        if start is not None and end is not None:
+            continue
+        prev = filled[i - 1] if i > 0 and isinstance(filled[i - 1], dict) else {}
+        prev_end = prev.get("end")
+        next_time = None
+        for later in filled[i + 1 :]:
+            if isinstance(later, dict):
+                candidate = later.get("start")
+                if candidate is None:
+                    candidate = later.get("end")
+                if candidate is not None:
+                    next_time = candidate
+                    break
+        borrowed_start = start is None
+        if start is None:
+            start = prev_end if prev_end is not None else (end if end is not None else next_time)
+        if end is None:
+            end = next_time if next_time is not None else start
+        if start is None or end is None:
+            raise InputFormatError(
+                f"word #{i} has no 'start'/'end' and no timed neighbour to borrow from"
+            )
+        if _is_number(start) and _is_number(end) and float(end) < float(start):
+            if borrowed_start:
+                start = end
+            else:
+                end = start
+        item["start"], item["end"] = start, end
+    return filled
+
+
 def _iter_raw_words(data: Any) -> Iterable[Any]:
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
+        if isinstance(data.get("word_segments"), list):
+            # WhisperX also writes "segments"; its flat word list is simpler.
+            return _fill_missing_times(data["word_segments"])
         if "segments" in data:
             return [w for seg in data["segments"] for w in seg.get("words", [])]
         if "words" in data:
@@ -47,7 +102,7 @@ def _iter_raw_words(data: Any) -> Iterable[Any]:
             ]
     raise InputFormatError(
         "unrecognised JSON: expected a list of words, a Whisper 'segments' "
-        "object, or an object with a 'words' list"
+        "object, a WhisperX 'word_segments' object, or an object with a 'words' list"
     )
 
 
