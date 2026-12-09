@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Read WhisperX `word_segments` output; words without timings borrow their neighbours' times (#1)
+- `convert -` reads the word-timing JSON from standard input (#6)
 
 ## 0.1.0 (unreleased)
 

@@ -24,6 +24,9 @@ caption-forge convert words.json -o captions.ass
 # Plain SRT for any editor
 caption-forge convert words.json -o captions.srt
 
+# Read the JSON from a pipe with "-"
+cat words.json | caption-forge convert - -f srt
+
 # Only have the script and the voiceover length?
 caption-forge script script.txt --duration 32.5 -o captions.ass
 

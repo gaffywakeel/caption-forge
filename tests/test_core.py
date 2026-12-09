@@ -194,6 +194,24 @@ class CliTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("This is a", out)
 
+    def test_convert_reads_stdin_with_dash(self):
+        from unittest import mock
+
+        fixture = (FIXTURES / "whisper.json").read_text(encoding="utf-8")
+        with mock.patch("sys.stdin", io.StringIO(fixture)):
+            code, out, _ = self.run_cli("convert", "-", "-f", "srt")
+        self.assertEqual(code, 0)
+        _, from_file, _ = self.run_cli("convert", str(FIXTURES / "whisper.json"), "-f", "srt")
+        self.assertEqual(out, from_file)
+
+    def test_bad_json_on_stdin_names_stdin(self):
+        from unittest import mock
+
+        with mock.patch("sys.stdin", io.StringIO("{not json")):
+            code, _, err = self.run_cli("convert", "-")
+        self.assertEqual(code, 2)
+        self.assertIn("<stdin>: not valid JSON", err)
+
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "bad.json"

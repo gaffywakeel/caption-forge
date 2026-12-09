@@ -38,7 +38,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     conv = sub.add_parser("convert", help="convert a word-timing JSON file to captions")
-    conv.add_argument("input", help="JSON from Whisper, ElevenLabs Scribe, or a plain word list")
+    conv.add_argument(
+        "input", help="JSON from Whisper, ElevenLabs Scribe, or a plain word list ('-' for stdin)"
+    )
     _add_output_args(conv)
 
     est = sub.add_parser("script", help="estimate timings from a plain-text script")

@@ -9,8 +9,9 @@ Supported shapes (auto-detected):
 """
 
 import json
+import sys
 from pathlib import Path
-from typing import Any, Iterable, List, Union
+from typing import IO, Any, Iterable, List, Union
 
 from .models import Word
 
@@ -115,10 +116,16 @@ def parse_words(data: Any) -> List[Word]:
 
 
 def read_words(path: Union[str, Path]) -> List[Word]:
-    """Load a JSON file of word timings."""
+    """Load a JSON file of word timings. ``"-"`` reads the JSON from standard input."""
+    if str(path) == "-":
+        return _load_words(sys.stdin, "<stdin>")
     with open(path, encoding="utf-8") as fh:
-        try:
-            data = json.load(fh)
-        except json.JSONDecodeError as exc:
-            raise InputFormatError(f"{path}: not valid JSON ({exc})") from exc
+        return _load_words(fh, path)
+
+
+def _load_words(fh: IO[str], name: Union[str, Path]) -> List[Word]:
+    try:
+        data = json.load(fh)
+    except json.JSONDecodeError as exc:
+        raise InputFormatError(f"{name}: not valid JSON ({exc})") from exc
     return parse_words(data)
