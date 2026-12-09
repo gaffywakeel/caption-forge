@@ -1,0 +1,117 @@
+"""Command-line interface: ``caption-forge``."""
+
+import argparse
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+from . import __version__
+from .align import estimate_words
+from .grouping import group_words
+from .presets import PRESETS, get_preset
+from .readers import InputFormatError, read_words
+from .writers import WRITERS
+
+
+def _add_output_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("-o", "--output", help="output file (format inferred from extension)")
+    p.add_argument("-f", "--format", choices=sorted(WRITERS), help="output format")
+    p.add_argument("--preset", default="shorts", choices=sorted(PRESETS))
+    p.add_argument("--max-words", type=int, help="max words per cue (preset default)")
+    p.add_argument("--max-chars", type=int, help="max characters per cue (preset default)")
+    p.add_argument("--max-gap", type=float, default=0.6, help="silence (s) that forces a new cue")
+    p.add_argument("--font", help="override the preset font (ASS)")
+    p.add_argument("--font-size", type=int, help="override the preset font size (ASS)")
+    p.add_argument("--highlight-color", help="RGB hex for the active word (ASS)")
+    p.add_argument("--no-highlight", action="store_true", help="disable word highlighting (ASS)")
+    p.add_argument(
+        "--case", choices=["upper", "keep"], help="force upper case or keep original text"
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="caption-forge",
+        description="Turn word timings into styled captions for Shorts, Reels and TikTok.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    conv = sub.add_parser("convert", help="convert a word-timing JSON file to captions")
+    conv.add_argument("input", help="JSON from Whisper, ElevenLabs Scribe, or a plain word list")
+    _add_output_args(conv)
+
+    est = sub.add_parser("script", help="estimate timings from a plain-text script")
+    est.add_argument("input", help="text file with the script ('-' for stdin)")
+    est.add_argument("-d", "--duration", type=float, required=True, help="audio length (s)")
+    est.add_argument("--lead-in", type=float, default=0.0, help="silence before speech (s)")
+    _add_output_args(est)
+
+    sub.add_parser("presets", help="list available style presets")
+    return parser
+
+
+def _resolve_format(args: argparse.Namespace) -> str:
+    if args.format:
+        return args.format
+    if args.output:
+        ext = Path(args.output).suffix.lstrip(".").lower()
+        if ext in WRITERS:
+            return ext
+    return "srt"
+
+
+def _render(words, args: argparse.Namespace) -> str:
+    uppercase = None if args.case is None else args.case == "upper"
+    preset = get_preset(
+        args.preset,
+        font=args.font,
+        font_size=args.font_size,
+        highlight_color=args.highlight_color,
+        uppercase=uppercase,
+        max_words=args.max_words,
+        max_chars=args.max_chars,
+    )
+    cues = group_words(
+        words, max_words=preset.max_words, max_chars=preset.max_chars, max_gap=args.max_gap
+    )
+    fmt = _resolve_format(args)
+    if fmt == "ass":
+        return WRITERS[fmt](cues, preset, highlight=not args.no_highlight)
+    return WRITERS[fmt](cues, preset)
+
+
+def _emit(text: str, output: Optional[str]) -> None:
+    if output:
+        Path(output).write_text(text, encoding="utf-8")
+    else:
+        sys.stdout.write(text)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command == "presets":
+            for name, p in PRESETS.items():
+                print(f"{name:12} {p.width}x{p.height}  {p.font} {p.font_size}px  "
+                      f"max {p.max_words} words / {p.max_chars} chars")
+            return 0
+        if args.command == "convert":
+            words = read_words(args.input)
+        else:
+            script = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(
+                encoding="utf-8"
+            )
+            words = estimate_words(script, args.duration, args.lead_in)
+        if not words:
+            print("caption-forge: no words found in input", file=sys.stderr)
+            return 1
+        _emit(_render(words, args), args.output)
+        return 0
+    except (InputFormatError, ValueError, OSError) as exc:
+        print(f"caption-forge: error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

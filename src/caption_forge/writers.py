@@ -1,0 +1,111 @@
+"""Serialise cues to SRT, WebVTT and Advanced SubStation Alpha (ASS)."""
+
+from typing import Callable, Dict, List, Sequence
+
+from .models import Cue
+from .presets import Preset, get_preset
+
+
+def _clock(seconds: float, sep: str) -> str:
+    ms_total = int(round(seconds * 1000))
+    hours, rem = divmod(ms_total, 3_600_000)
+    minutes, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}{sep}{ms:03d}"
+
+
+def _ass_clock(seconds: float) -> str:
+    cs_total = int(round(seconds * 100))
+    hours, rem = divmod(cs_total, 360_000)
+    minutes, rem = divmod(rem, 6000)
+    secs, cs = divmod(rem, 100)
+    return f"{hours:d}:{minutes:02d}:{secs:02d}.{cs:02d}"
+
+
+def _ass_color(rgb_hex: str) -> str:
+    """ASS colours are &HAABBGGRR; convert from RGB hex."""
+    rgb_hex = rgb_hex.lstrip("#").upper()
+    if len(rgb_hex) != 6:
+        raise ValueError(f"colour must be 6 hex digits, got {rgb_hex!r}")
+    r, g, b = rgb_hex[0:2], rgb_hex[2:4], rgb_hex[4:6]
+    return f"&H00{b}{g}{r}"
+
+
+def _ass_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+
+
+def to_srt(cues: Sequence[Cue], preset: Preset = None) -> str:
+    blocks = []
+    for i, cue in enumerate(cues, start=1):
+        text = cue.text.upper() if preset and preset.uppercase else cue.text
+        blocks.append(f"{i}\n{_clock(cue.start, ',')} --> {_clock(cue.end, ',')}\n{text}\n")
+    return "\n".join(blocks)
+
+
+def to_vtt(cues: Sequence[Cue], preset: Preset = None) -> str:
+    lines = ["WEBVTT", ""]
+    for cue in cues:
+        text = cue.text.upper() if preset and preset.uppercase else cue.text
+        lines += [f"{_clock(cue.start, '.')} --> {_clock(cue.end, '.')}", text, ""]
+    return "\n".join(lines)
+
+
+def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -> str:
+    """ASS with optional active-word highlighting (one event per spoken word)."""
+    p = preset or get_preset("shorts")
+    header = [
+        "[Script Info]",
+        "ScriptType: v4.00+",
+        f"PlayResX: {p.width}",
+        f"PlayResY: {p.height}",
+        "WrapStyle: 0",
+        "ScaledBorderAndShadow: yes",
+        "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
+        "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
+        "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        "Style: Default,{font},{size},{primary},{primary},{outline},&H80000000,{bold},0,0,0,"
+        "100,100,0,0,1,{ow},{sh},{align},60,60,{mv},1".format(
+            font=p.font,
+            size=p.font_size,
+            primary=_ass_color(p.primary_color),
+            outline=_ass_color(p.outline_color),
+            bold=-1 if p.bold else 0,
+            ow=p.outline,
+            sh=p.shadow,
+            align=p.alignment,
+            mv=p.margin_v,
+        ),
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+
+    def fmt(text: str) -> str:
+        return _ass_escape(text.upper() if p.uppercase else text)
+
+    hl = _ass_color(p.highlight_color)
+    events: List[str] = []
+    for cue in cues:
+        if not highlight or p.highlight_color.upper() == p.primary_color.upper():
+            events.append(
+                f"Dialogue: 0,{_ass_clock(cue.start)},{_ass_clock(cue.end)},Default,,0,0,0,,"
+                + fmt(cue.text)
+            )
+            continue
+        for i, word in enumerate(cue.words):
+            # Hold each frame until the next word starts so the cue never flickers off.
+            end = cue.words[i + 1].start if i + 1 < len(cue.words) else cue.end
+            parts = []
+            for j, w in enumerate(cue.words):
+                parts.append(f"{{\\c{hl}}}{fmt(w.text)}{{\\r}}" if j == i else fmt(w.text))
+            events.append(
+                f"Dialogue: 0,{_ass_clock(word.start)},{_ass_clock(end)},Default,,0,0,0,,"
+                + " ".join(parts)
+            )
+    return "\n".join(header + events) + "\n"
+
+
+WRITERS: Dict[str, Callable[..., str]] = {"srt": to_srt, "vtt": to_vtt, "ass": to_ass}
