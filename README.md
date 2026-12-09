@@ -1,0 +1,87 @@
+# caption-forge
+
+Turn word timestamps into **styled, word-by-word captions** for Shorts, Reels and TikTok, with
+no dependencies beyond Python 3.9+.
+
+- Reads word timings from **Whisper / faster-whisper**, **ElevenLabs Scribe**, or a plain JSON list
+- Writes **SRT**, **WebVTT**, or **ASS** with the spoken word highlighted, karaoke style
+- Groups words into short punchy cues: max words, max characters, silence and sentence breaks
+- No transcript? `caption-forge script` **estimates timings** from your script and the audio length
+- Presets for vertical (`shorts`, `reels-lower`) and widescreen (`youtube`) video
+
+## Install
+
+```bash
+pip install git+https://github.com/gaffywakeel/caption-forge
+```
+
+## Quick start
+
+```bash
+# Whisper / ElevenLabs JSON -> highlighted vertical captions
+caption-forge convert words.json -o captions.ass
+
+# Plain SRT for any editor
+caption-forge convert words.json -o captions.srt
+
+# Only have the script and the voiceover length?
+caption-forge script script.txt --duration 32.5 -o captions.ass
+
+# Burn into a video with ffmpeg
+ffmpeg -i video.mp4 -vf "ass=captions.ass" -c:a copy out.mp4
+```
+
+Getting word timings with Whisper:
+
+```bash
+whisper voiceover.mp3 --word_timestamps True --output_format json
+caption-forge convert voiceover.json -o captions.ass
+```
+
+## Options
+
+| Flag | What it does |
+| --- | --- |
+| `-o, --output` | Output file; the format comes from the extension (`.srt`, `.vtt`, `.ass`) |
+| `-f, --format` | Force a format: `srt`, `vtt` or `ass` |
+| `--preset` | `shorts` (default), `reels-lower`, `youtube`. Run `caption-forge presets` to list them |
+| `--max-words`, `--max-chars` | Cue size limits (each preset has its own defaults) |
+| `--max-gap` | A silence longer than this many seconds starts a new cue (default 0.6) |
+| `--font`, `--font-size`, `--highlight-color` | Style overrides for ASS output (colour is RGB hex) |
+| `--no-highlight` | One static event per cue instead of per-word highlighting |
+| `--case upper\|keep` | Force upper case, or keep the original casing |
+
+## Input formats
+
+```jsonc
+// Plain list ("word" or "text")
+[{"word": "Hello", "start": 0.0, "end": 0.4}]
+
+// Whisper
+{"segments": [{"words": [{"word": " Hello", "start": 0.0, "end": 0.4}]}]}
+
+// ElevenLabs Scribe (spacing and audio events are skipped)
+{"words": [{"text": "Hello", "start": 0.0, "end": 0.4, "type": "word"}]}
+```
+
+## Python API
+
+```python
+from caption_forge import read_words, group_words, to_ass, get_preset
+
+preset = get_preset("shorts", highlight_color="00E5FF")
+cues = group_words(read_words("words.json"), max_words=preset.max_words, max_chars=preset.max_chars)
+open("captions.ass", "w").write(to_ass(cues, preset))
+```
+
+## Contributing
+
+Issues and PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Run the tests with:
+
+```bash
+pip install -e ".[dev]" && pytest
+```
+
+## License
+
+MIT

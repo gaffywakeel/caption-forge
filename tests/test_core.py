@@ -1,0 +1,177 @@
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from caption_forge import (
+    Word,
+    estimate_words,
+    get_preset,
+    group_words,
+    parse_words,
+    to_ass,
+    to_srt,
+    to_vtt,
+)
+from caption_forge.cli import main
+from caption_forge.readers import InputFormatError
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def words(*specs):
+    return [Word(t, s, e) for t, s, e in specs]
+
+
+class ReaderTests(unittest.TestCase):
+    def test_plain_list_with_word_key(self):
+        ws = parse_words([{"word": " hi ", "start": 0, "end": 0.3}])
+        self.assertEqual(ws, [Word("hi", 0.0, 0.3)])
+
+    def test_whisper_segments(self):
+        data = json.loads((FIXTURES / "whisper.json").read_text())
+        ws = parse_words(data)
+        self.assertEqual([w.text for w in ws][:3], ["Welcome", "to", "caption-forge."])
+
+    def test_elevenlabs_skips_spacing(self):
+        data = json.loads((FIXTURES / "elevenlabs.json").read_text())
+        ws = parse_words(data)
+        self.assertEqual([w.text for w in ws], ["Hello", "there!"])
+
+    def test_sorted_by_start(self):
+        ws = parse_words([{"text": "b", "start": 1, "end": 2}, {"text": "a", "start": 0, "end": 1}])
+        self.assertEqual([w.text for w in ws], ["a", "b"])
+
+    def test_bad_shapes(self):
+        with self.assertRaises(InputFormatError):
+            parse_words({"nope": 1})
+        with self.assertRaises(InputFormatError):
+            parse_words([{"text": "x", "start": "soon", "end": 1}])
+
+    def test_negative_duration_rejected(self):
+        with self.assertRaises(ValueError):
+            Word("x", 2.0, 1.0)
+
+
+class GroupingTests(unittest.TestCase):
+    def test_max_words(self):
+        ws = words(("a", 0, 1), ("b", 1, 2), ("c", 2, 3), ("d", 3, 4))
+        cues = group_words(ws, max_words=2, max_chars=100)
+        self.assertEqual([c.text for c in cues], ["a b", "c d"])
+
+    def test_max_chars(self):
+        ws = words(("hello", 0, 1), ("world", 1, 2))
+        self.assertEqual(len(group_words(ws, max_words=5, max_chars=8)), 2)
+
+    def test_gap_and_punctuation(self):
+        ws = words(("one.", 0, 0.5), ("two", 0.5, 1), ("three", 3, 3.5))
+        cues = group_words(ws, max_words=5, max_chars=100, max_gap=1.0)
+        self.assertEqual([c.text for c in cues], ["one.", "two", "three"])
+
+    def test_cue_times(self):
+        cue = group_words(words(("a", 0.2, 0.5), ("b", 0.6, 0.9)), max_words=5)[0]
+        self.assertEqual((cue.start, cue.end), (0.2, 0.9))
+
+
+class AlignTests(unittest.TestCase):
+    def test_spans_full_duration(self):
+        ws = estimate_words("Hello there, how are you today?", 5.0, lead_in=0.5)
+        self.assertEqual(ws[0].start, 0.5)
+        self.assertAlmostEqual(ws[-1].end, 5.0, places=2)
+        for a, b in zip(ws, ws[1:]):
+            self.assertLessEqual(a.end, b.start + 1e-6)
+
+    def test_longer_words_get_more_time(self):
+        a, b = estimate_words("a extraordinarily", 2.0)
+        self.assertGreater(b.end - b.start, a.end - a.start)
+
+    def test_empty_and_invalid(self):
+        self.assertEqual(estimate_words("   ", 3), [])
+        with self.assertRaises(ValueError):
+            estimate_words("hi", 0)
+
+
+class WriterTests(unittest.TestCase):
+    def setUp(self):
+        self.cues = group_words(
+            words(("hi", 0, 0.5), ("there", 0.5, 1.25), ("friend", 61.0, 3725.5)),
+            max_words=2,
+        )
+
+    def test_srt(self):
+        out = to_srt(self.cues)
+        self.assertIn("1\n00:00:00,000 --> 00:00:01,250\nhi there\n", out)
+        self.assertIn("2\n00:01:01,000 --> 01:02:05,500\nfriend\n", out)
+
+    def test_srt_uppercase_preset(self):
+        self.assertIn("HI THERE", to_srt(self.cues, get_preset("shorts")))
+
+    def test_vtt(self):
+        out = to_vtt(self.cues)
+        self.assertTrue(out.startswith("WEBVTT\n\n"))
+        self.assertIn("00:00:00.000 --> 00:00:01.250\nhi there", out)
+
+    def test_ass_highlight_events(self):
+        out = to_ass(self.cues, get_preset("shorts"))
+        self.assertIn("PlayResY: 1920", out)
+        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        self.assertEqual(len(dialogues), 3)  # one per word
+        self.assertIn("0:00:00.00,0:00:00.50", dialogues[0])
+        self.assertIn("{\\c&H0000E0FF}HI{\\r} THERE", dialogues[0])
+
+    def test_ass_no_highlight(self):
+        out = to_ass(self.cues, get_preset("shorts"), highlight=False)
+        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        self.assertEqual(len(dialogues), 2)
+
+    def test_ass_escapes_braces(self):
+        out = to_ass(group_words(words(("{x}", 0, 1))), get_preset("youtube"))
+        self.assertIn("\\{x\\}", out)
+
+    def test_unknown_preset(self):
+        with self.assertRaises(ValueError):
+            get_preset("nope")
+
+
+class CliTests(unittest.TestCase):
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_convert_to_stdout(self):
+        code, out, _ = self.run_cli("convert", str(FIXTURES / "whisper.json"), "-f", "srt")
+        self.assertEqual(code, 0)
+        self.assertIn("WELCOME TO", out)
+
+    def test_format_from_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.ass"
+            code, _, _ = self.run_cli("convert", str(FIXTURES / "whisper.json"), "-o", str(dest))
+            self.assertEqual(code, 0)
+            self.assertTrue(dest.read_text().startswith("[Script Info]"))
+
+    def test_script_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "s.txt"
+            src.write_text("This is a short test script.")
+            code, out, _ = self.run_cli(
+                "script", str(src), "-d", "3", "-f", "vtt", "--case", "keep"
+            )
+            self.assertEqual(code, 0)
+            self.assertIn("This is a", out)
+
+    def test_bad_input_returns_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.json"
+            bad.write_text("{not json")
+            code, _, err = self.run_cli("convert", str(bad))
+            self.assertEqual(code, 2)
+            self.assertIn("not valid JSON", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

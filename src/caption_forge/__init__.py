@@ -1,0 +1,25 @@
+"""caption-forge: word-timed, styled captions for short-form video."""
+
+__version__ = "0.1.0"
+
+from .align import estimate_words  # noqa: E402
+from .grouping import group_words  # noqa: E402
+from .models import Cue, Word  # noqa: E402
+from .presets import PRESETS, Preset, get_preset  # noqa: E402
+from .readers import parse_words, read_words  # noqa: E402
+from .writers import to_ass, to_srt, to_vtt  # noqa: E402
+
+__all__ = [
+    "Cue",
+    "Word",
+    "Preset",
+    "PRESETS",
+    "get_preset",
+    "estimate_words",
+    "group_words",
+    "parse_words",
+    "read_words",
+    "to_ass",
+    "to_srt",
+    "to_vtt",
+]

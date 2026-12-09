@@ -1,0 +1,58 @@
+"""Named style presets for ASS output and default grouping."""
+
+from dataclasses import dataclass, replace
+from typing import Dict
+
+
+@dataclass(frozen=True)
+class Preset:
+    name: str
+    width: int = 1080
+    height: int = 1920
+    font: str = "Arial"
+    font_size: int = 96
+    bold: bool = True
+    primary_color: str = "FFFFFF"  # RGB hex
+    highlight_color: str = "FFE000"  # colour of the word being spoken
+    outline_color: str = "000000"
+    outline: int = 6
+    shadow: int = 0
+    alignment: int = 5  # ASS numpad alignment: 5 = middle centre, 2 = bottom centre
+    margin_v: int = 0
+    uppercase: bool = True
+    max_words: int = 3
+    max_chars: int = 18
+
+
+PRESETS: Dict[str, Preset] = {
+    # Big, centred, one-to-three words at a time: TikTok / Reels / Shorts.
+    "shorts": Preset(name="shorts"),
+    # Same idea but sits in the lower third so it does not cover faces.
+    "reels-lower": Preset(name="reels-lower", alignment=2, margin_v=420),
+    # Classic widescreen subtitles: smaller, sentence case, two lines.
+    "youtube": Preset(
+        name="youtube",
+        width=1920,
+        height=1080,
+        font_size=56,
+        bold=False,
+        uppercase=False,
+        outline=3,
+        shadow=1,
+        alignment=2,
+        margin_v=60,
+        highlight_color="FFFFFF",
+        max_words=10,
+        max_chars=42,
+    ),
+}
+
+
+def get_preset(name: str, **overrides) -> Preset:
+    try:
+        base = PRESETS[name]
+    except KeyError:
+        known = ", ".join(sorted(PRESETS))
+        raise ValueError(f"unknown preset {name!r} (choose from: {known})") from None
+    clean = {k: v for k, v in overrides.items() if v is not None}
+    return replace(base, **clean) if clean else base
