@@ -4,6 +4,8 @@ Supported shapes (auto-detected):
 
 * A plain list:            ``[{"word"|"text": "hi", "start": 0.0, "end": 0.4}, ...]``
 * Whisper / faster-whisper: ``{"segments": [{"words": [...]}, ...]}``
+* OpenAI ``verbose_json``:   ``{"words": [{"word": "hi", "start": 0.0, "end": 0.4}, ...]}``
+  (any ``segments`` it also returns carry no words and are skipped)
 * WhisperX:                 ``{"word_segments": [{"word": "hi", "start": 0.0, "end": 0.4, "score": 0.9}, ...]}``
 * ElevenLabs Scribe:        ``{"words": [{"text": "hi", "start": 0, "end": 0.4, "type": "word"}, ...]}``
 * Deepgram:                 ``{"results": {"channels": [{"alternatives": [{"words": [...]}]}]}}``
@@ -137,7 +139,11 @@ def _iter_raw_words(data: Any) -> Iterable[Any]:
             # WhisperX also writes "segments"; its flat word list is simpler.
             return _fill_missing_times(data["word_segments"])
         if "segments" in data:
-            return [w for seg in data["segments"] for w in seg.get("words", [])]
+            seg_words = [w for seg in data["segments"] for w in seg.get("words", [])]
+            # OpenAI verbose_json with word *and* segment granularities puts the
+            # words at the top level and leaves the segments without any.
+            if seg_words or not isinstance(data.get("words"), list):
+                return seg_words
         if isinstance(data.get("words"), list) and _is_assemblyai(data):
             return _ms_to_seconds(data["words"])
         if "words" in data:
