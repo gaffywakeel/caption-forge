@@ -1,0 +1,26 @@
+{
+  "task": "transcribe",
+  "language": "english",
+  "duration": 2.62,
+  "text": "Captions straight from OpenAI.",
+  "words": [
+    {"word": "Captions", "start": 0.1, "end": 0.62},
+    {"word": "straight", "start": 0.66, "end": 1.08},
+    {"word": "from", "start": 1.12, "end": 1.3},
+    {"word": "OpenAI.", "start": 1.34, "end": 2.2}
+  ],
+  "segments": [
+    {
+      "id": 0,
+      "seek": 0,
+      "start": 0.0,
+      "end": 2.6,
+      "text": " Captions straight from OpenAI.",
+      "tokens": [50364, 8590, 4524, 2234, 490, 42662, 13, 50494],
+      "temperature": 0.0,
+      "avg_logprob": -0.21,
+      "compression_ratio": 0.84,
+      "no_speech_prob": 0.01
+    }
+  ]
+}
