@@ -110,6 +110,17 @@ class ReaderTests(unittest.TestCase):
         ws = parse_words({"words": [{"text": "hi", "start": 1, "end": 2}]})
         self.assertEqual(ws, [Word("hi", 1.0, 2.0)])
 
+    def test_openai_verbose_json_with_segments(self):
+        data = json.loads((FIXTURES / "openai_verbose.json").read_text())
+        ws = parse_words(data)
+        self.assertEqual([w.text for w in ws], ["Captions", "straight", "from", "OpenAI."])
+        self.assertEqual(ws[-1], Word("OpenAI.", 1.34, 2.2))
+
+    def test_openai_verbose_json_words_only(self):
+        data = json.loads((FIXTURES / "openai_verbose.json").read_text())
+        del data["segments"]
+        self.assertEqual(len(parse_words(data)), 4)
+
     def test_sorted_by_start(self):
         ws = parse_words([{"text": "b", "start": 1, "end": 2}, {"text": "a", "start": 0, "end": 1}])
         self.assertEqual([w.text for w in ws], ["a", "b"])
