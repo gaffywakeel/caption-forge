@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Iterable, List, Union
 
 from .models import Word
+from .subtitles import SubtitleFormatError, parse_subtitles
 
 
 class InputFormatError(ValueError):
@@ -168,11 +169,24 @@ def parse_words(data: Any) -> List[Word]:
     return words
 
 
+SUBTITLE_SUFFIXES = (".srt", ".vtt")
+
+
 def read_words(path: Union[str, Path]) -> List[Word]:
-    """Load a JSON file of word timings."""
-    with open(path, encoding="utf-8") as fh:
+    """Load a JSON file of word timings, or an ``.srt``/``.vtt`` subtitle file.
+
+    Subtitles only time whole cues, so their word times are estimated; see
+    :mod:`caption_forge.subtitles`.
+    """
+    with open(path, encoding="utf-8-sig") as fh:
+        text = fh.read()
+    if Path(path).suffix.lower() in SUBTITLE_SUFFIXES or text.lstrip().startswith("WEBVTT"):
         try:
-            data = json.load(fh)
-        except json.JSONDecodeError as exc:
-            raise InputFormatError(f"{path}: not valid JSON ({exc})") from exc
+            return parse_subtitles(text)
+        except SubtitleFormatError as exc:
+            raise InputFormatError(f"{path}: {exc}") from exc
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputFormatError(f"{path}: not valid JSON ({exc})") from exc
     return parse_words(data)

@@ -24,6 +24,9 @@ caption-forge convert words.json -o captions.ass
 # Plain SRT for any editor
 caption-forge convert words.json -o captions.srt
 
+# Restyle subtitles you already have (.srt or .vtt)
+caption-forge convert existing.srt -o captions.ass
+
 # Only have the script and the voiceover length?
 caption-forge script script.txt --duration 32.5 -o captions.ass
 
@@ -77,6 +80,15 @@ caption-forge convert voiceover.json -o captions.ass
 // AssemblyAI (times in milliseconds; detected by "audio_duration", or "id" + "status")
 {"id": "...", "status": "completed", "audio_duration": 3, "words": [{"text": "Hello", "start": 0, "end": 400}]}
 ```
+
+### Existing subtitles (SRT / WebVTT)
+
+`convert` also takes `.srt` and `.vtt` files (a file that starts with `WEBVTT` is read as
+WebVTT whatever its extension). Subtitles only time whole cues, so each cue's words are
+spread across it with the same weighting `caption-forge script` uses: longer words get
+more time, and punctuation adds a short pause. Formatting tags such as `<i>` and `{\an8}`
+are removed. The highlight follows estimated times, so it can drift from the speech; use
+real word timestamps when you have them.
 
 ## Python API
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `convert` reads existing `.srt` and `.vtt` files, estimating word times within each cue (#5)
 - OpenAI `verbose_json` word timestamps are read even when the response also has `segments` (#4)
 - Read AssemblyAI transcript JSON, converting its millisecond `start`/`end` to seconds (#3)
 - `--offset SECONDS` shifts every caption later or earlier (#7)
