@@ -1,0 +1,15 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "status": "completed",
+  "language_code": "en_us",
+  "audio_duration": 3,
+  "confidence": 0.96,
+  "text": "Captions from AssemblyAI, in milliseconds.",
+  "words": [
+    {"text": "Captions", "start": 120, "end": 560, "confidence": 0.98, "speaker": null},
+    {"text": "from", "start": 600, "end": 780, "confidence": 0.99, "speaker": null},
+    {"text": "AssemblyAI,", "start": 820, "end": 1640, "confidence": 0.91, "speaker": null},
+    {"text": "in", "start": 1900, "end": 2000, "confidence": 0.99, "speaker": null},
+    {"text": "milliseconds.", "start": 2040, "end": 2880, "confidence": 0.95, "speaker": null}
+  ]
+}

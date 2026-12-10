@@ -55,7 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     conv = sub.add_parser("convert", help="convert a word-timing JSON file to captions")
     conv.add_argument(
         "input",
-        help="JSON from Whisper, WhisperX, ElevenLabs Scribe, Deepgram, or a plain word list",
+        help="JSON from Whisper, WhisperX, ElevenLabs Scribe, Deepgram, AssemblyAI, "
+        "or a plain word list",
     )
     _add_output_args(conv)
 

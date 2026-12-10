@@ -7,6 +7,8 @@ Supported shapes (auto-detected):
 * WhisperX:                 ``{"word_segments": [{"word": "hi", "start": 0.0, "end": 0.4, "score": 0.9}, ...]}``
 * ElevenLabs Scribe:        ``{"words": [{"text": "hi", "start": 0, "end": 0.4, "type": "word"}, ...]}``
 * Deepgram:                 ``{"results": {"channels": [{"alternatives": [{"words": [...]}]}]}}``
+* AssemblyAI:               ``{"audio_duration": 3, "words": [{"text": "hi", "start": 0, "end": 400}, ...]}``
+  (times in milliseconds)
 """
 
 import json
@@ -107,6 +109,24 @@ def _deepgram_words(results: Any) -> List[Any]:
     ]
 
 
+def _is_assemblyai(data: dict) -> bool:
+    """AssemblyAI transcripts carry ``audio_duration``, or an ``id`` and ``status``."""
+    return "audio_duration" in data or ("id" in data and "status" in data)
+
+
+def _ms_to_seconds(items: List[Any]) -> List[Any]:
+    """Copy AssemblyAI words with ``start``/``end`` converted from ms to seconds."""
+    converted = []
+    for item in items:
+        if isinstance(item, dict):
+            item = dict(item)
+            for key in ("start", "end"):
+                if _is_number(item.get(key)):
+                    item[key] = float(item[key]) / 1000.0
+        converted.append(item)
+    return converted
+
+
 def _iter_raw_words(data: Any) -> Iterable[Any]:
     if isinstance(data, list):
         return data
@@ -118,6 +138,8 @@ def _iter_raw_words(data: Any) -> Iterable[Any]:
             return _fill_missing_times(data["word_segments"])
         if "segments" in data:
             return [w for seg in data["segments"] for w in seg.get("words", [])]
+        if isinstance(data.get("words"), list) and _is_assemblyai(data):
+            return _ms_to_seconds(data["words"])
         if "words" in data:
             # ElevenLabs Scribe marks spacing/audio events; keep only real words.
             return [
