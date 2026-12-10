@@ -93,6 +93,23 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(InputFormatError):
             parse_words({"results": {"channels": []}})
 
+    def test_assemblyai_milliseconds_become_seconds(self):
+        data = json.loads((FIXTURES / "assemblyai.json").read_text())
+        ws = parse_words(data)
+        self.assertEqual(
+            [w.text for w in ws], ["Captions", "from", "AssemblyAI,", "in", "milliseconds."]
+        )
+        self.assertEqual(ws[0], Word("Captions", 0.12, 0.56))
+        self.assertEqual(ws[-1], Word("milliseconds.", 2.04, 2.88))
+
+    def test_assemblyai_detected_by_id_and_status(self):
+        data = {"id": "x", "status": "completed", "words": [{"text": "hi", "start": 0, "end": 400}]}
+        self.assertEqual(parse_words(data), [Word("hi", 0.0, 0.4)])
+
+    def test_words_without_assemblyai_markers_stay_in_seconds(self):
+        ws = parse_words({"words": [{"text": "hi", "start": 1, "end": 2}]})
+        self.assertEqual(ws, [Word("hi", 1.0, 2.0)])
+
     def test_sorted_by_start(self):
         ws = parse_words([{"text": "b", "start": 1, "end": 2}, {"text": "a", "start": 0, "end": 1}])
         self.assertEqual([w.text for w in ws], ["a", "b"])
