@@ -157,6 +157,66 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual((cue.start, cue.end), (0.2, 0.9))
 
 
+class MinDurationTests(unittest.TestCase):
+    def test_off_by_default_in_the_api(self):
+        ws = words(("Go.", 0.0, 0.1), ("Now", 0.1, 0.5))
+        cues = group_words(ws, max_words=3, max_chars=100)
+        self.assertEqual([(c.text, c.end) for c in cues], [("Go.", 0.1), ("Now", 0.5)])
+
+    def test_short_cue_merges_into_the_previous_one(self):
+        ws = words(("I", 0.0, 0.4), ("agree.", 0.4, 0.9), ("Yes", 1.0, 1.1))
+        plain = group_words(ws, max_words=3, max_chars=100)
+        self.assertEqual([c.text for c in plain], ["I agree.", "Yes"])
+        cues = group_words(ws, max_words=3, max_chars=100, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["I agree. Yes"])
+
+    def test_short_cue_merges_into_the_next_one(self):
+        ws = words(("Go.", 0.0, 0.1), ("we", 0.2, 0.5), ("win", 0.5, 0.9))
+        plain = group_words(ws, max_words=3, max_chars=100)
+        self.assertEqual([c.text for c in plain], ["Go.", "we win"])
+        cues = group_words(ws, max_words=3, max_chars=100, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["Go. we win"])
+
+    def test_merged_cue_that_is_still_short_keeps_merging(self):
+        ws = words(("Go.", 0.0, 0.1), ("Now.", 0.1, 0.2), ("Run", 0.2, 0.6))
+        self.assertEqual(len(group_words(ws, max_words=3, max_chars=100)), 3)
+        cues = group_words(ws, max_words=3, max_chars=100, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["Go. Now. Run"])
+
+    def test_cue_that_cannot_merge_is_held_until_the_next_cue(self):
+        ws = words(
+            ("one", 0.0, 0.3), ("two", 0.3, 0.6), ("three", 0.6, 0.9),
+            ("four.", 1.0, 1.1),
+            ("five", 1.2, 1.4), ("six", 1.4, 1.6), ("seven", 1.6, 1.9),
+        )
+        cues = group_words(ws, max_words=3, max_chars=100, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["one two three", "four.", "five six seven"])
+        self.assertEqual(cues[1].end, 1.2)  # held until "five" starts, no overlap
+        self.assertEqual(cues[2].start, 1.2)
+
+    def test_merging_never_bridges_a_long_silence(self):
+        ws = words(("well", 0.0, 0.1), ("then", 1.5, 2.0))
+        cues = group_words(ws, max_words=3, max_chars=100, max_gap=0.6, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["well", "then"])
+        self.assertAlmostEqual(cues[0].end, 0.3)  # extended only up to min_duration
+
+    def test_last_cue_is_extended(self):
+        ws = words(("Okay", 0.0, 0.6), ("bye.", 2.0, 2.1))
+        cues = group_words(ws, max_words=3, max_chars=100, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["Okay", "bye."])
+        self.assertAlmostEqual(cues[1].end, 2.3)
+
+    def test_max_chars_limits_merging(self):
+        ws = words(("Go.", 0.0, 0.1), ("onwards", 0.2, 0.9))
+        cues = group_words(ws, max_words=3, max_chars=8, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["Go.", "onwards"])
+        self.assertEqual(cues[0].end, 0.2)
+
+    def test_negative_min_duration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            group_words(words(("a", 0, 1)), min_duration=-1)
+
+
 class AlignTests(unittest.TestCase):
     def test_spans_full_duration(self):
         ws = estimate_words("Hello there, how are you today?", 5.0, lead_in=0.5)
@@ -338,6 +398,27 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith("WEBVTT"))
         self.assertIn("FISH & CHIPS!", out)
+
+    def test_min_duration_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "words.json"
+            path.write_text(
+                json.dumps(
+                    [
+                        {"word": "Stop.", "start": 0.0, "end": 0.1},
+                        {"word": "Then", "start": 2.0, "end": 2.5},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            code, out, _ = self.run_cli("convert", str(path), "-f", "srt")
+            self.assertEqual(code, 0)
+            self.assertIn("00:00:00,000 --> 00:00:00,300", out)
+            code, out, _ = self.run_cli("convert", str(path), "-f", "srt", "--min-duration", "0")
+            self.assertIn("00:00:00,000 --> 00:00:00,100", out)
+            code, _, err = self.run_cli("convert", str(path), "--min-duration", "-1")
+            self.assertEqual(code, 2)
+            self.assertIn("min_duration", err)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:
