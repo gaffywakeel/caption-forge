@@ -70,6 +70,28 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(InputFormatError):
             parse_words({"word_segments": [{"word": "1"}, {"word": "2"}]})
 
+    def test_deepgram_prefers_punctuated_word(self):
+        data = json.loads((FIXTURES / "deepgram.json").read_text())
+        ws = parse_words(data)
+        self.assertEqual(
+            [w.text for w in ws], ["Hello", "world.", "This", "is", "Deepgram!"]
+        )
+        self.assertEqual(ws[0], Word("Hello", 0.08, 0.4))
+
+    def test_deepgram_falls_back_to_word(self):
+        data = {
+            "results": {
+                "channels": [
+                    {"alternatives": [{"words": [{"word": "hi", "start": 0, "end": 0.3}]}]}
+                ]
+            }
+        }
+        self.assertEqual(parse_words(data), [Word("hi", 0.0, 0.3)])
+
+    def test_deepgram_without_words_fails(self):
+        with self.assertRaises(InputFormatError):
+            parse_words({"results": {"channels": []}})
+
     def test_sorted_by_start(self):
         ws = parse_words([{"text": "b", "start": 1, "end": 2}, {"text": "a", "start": 0, "end": 1}])
         self.assertEqual([w.text for w in ws], ["a", "b"])
