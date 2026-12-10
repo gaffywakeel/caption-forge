@@ -11,6 +11,7 @@ from caption_forge import (
     get_preset,
     group_words,
     parse_words,
+    shift_words,
     to_ass,
     to_srt,
     to_vtt,
@@ -145,6 +146,25 @@ class AlignTests(unittest.TestCase):
             estimate_words("hi", 0)
 
 
+class ShiftTests(unittest.TestCase):
+    def test_positive_offset_moves_words_later(self):
+        shifted = shift_words(words(("a", 0.0, 0.5), ("b", 0.5, 1.0)), 1.5)
+        self.assertEqual([(w.start, w.end) for w in shifted], [(1.5, 2.0), (2.0, 2.5)])
+
+    def test_negative_offset_clamps_at_zero_and_drops_words_before_it(self):
+        shifted = shift_words(
+            words(("gone", 0.0, 0.4), ("edge", 0.4, 1.0), ("kept", 1.2, 1.6)), -0.5
+        )
+        self.assertEqual([w.text for w in shifted], ["edge", "kept"])
+        self.assertEqual(shifted[0].start, 0.0)
+        self.assertAlmostEqual(shifted[0].end, 0.5)
+        self.assertAlmostEqual(shifted[1].start, 0.7)
+
+    def test_zero_offset_keeps_every_word(self):
+        ws = words(("a", 0.0, 0.0), ("b", 0.0, 0.3))
+        self.assertEqual(shift_words(ws, 0), ws)
+
+
 class WriterTests(unittest.TestCase):
     def setUp(self):
         self.cues = group_words(
@@ -215,6 +235,37 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(code, 0)
             self.assertIn("This is a", out)
+
+    def test_offset_shifts_the_output(self):
+        code, plain, _ = self.run_cli("convert", str(FIXTURES / "whisper.json"), "-f", "srt")
+        self.assertEqual(code, 0)
+        code, shifted, _ = self.run_cli(
+            "convert", str(FIXTURES / "whisper.json"), "-f", "srt", "--offset", "2"
+        )
+        self.assertEqual(code, 0)
+        self.assertNotEqual(plain, shifted)
+        self.assertIn("00:00:02,", shifted.split("\n")[1])
+
+    def test_offset_must_be_finite(self):
+        for value in ("inf", "-inf", "nan"):
+            with self.assertRaises(SystemExit) as caught, redirect_stderr(io.StringIO()) as err:
+                main(["convert", str(FIXTURES / "whisper.json"), f"--offset={value}"])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("finite", err.getvalue())
+
+    def test_huge_offset_is_an_error_not_a_traceback(self):
+        code, _, err = self.run_cli(
+            "convert", str(FIXTURES / "whisper.json"), "-f", "srt", "--offset", "1e308"
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("caption-forge: error:", err)
+
+    def test_offset_that_removes_every_word_is_an_error(self):
+        code, _, err = self.run_cli(
+            "convert", str(FIXTURES / "whisper.json"), "--offset", "-9999"
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("--offset", err)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:
