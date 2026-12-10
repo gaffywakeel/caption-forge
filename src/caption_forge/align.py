@@ -45,3 +45,20 @@ def estimate_words(script: str, duration: float, lead_in: float = 0.0) -> List[W
         words.append(Word(token, round(cursor, 3), round(end, 3)))
         cursor = end + pause * scale
     return words
+
+
+def shift_words(words: List[Word], offset: float) -> List[Word]:
+    """Move every word ``offset`` seconds later (earlier when negative).
+
+    Times are clamped at 0. A word that would end at or before 0 is dropped,
+    since it would never be on screen.
+    """
+    if offset == 0:
+        return list(words)
+    shifted = []
+    for w in words:
+        end = w.end + offset
+        if end <= 0:
+            continue
+        shifted.append(Word(w.text, max(0.0, w.start + offset), end))
+    return shifted
