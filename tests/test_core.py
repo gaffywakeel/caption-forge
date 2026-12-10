@@ -10,6 +10,7 @@ from caption_forge import (
     estimate_words,
     get_preset,
     group_words,
+    parse_subtitles,
     parse_words,
     shift_words,
     to_ass,
@@ -17,7 +18,7 @@ from caption_forge import (
     to_vtt,
 )
 from caption_forge.cli import main
-from caption_forge.readers import InputFormatError
+from caption_forge.readers import InputFormatError, read_words
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -193,6 +194,43 @@ class ShiftTests(unittest.TestCase):
         self.assertEqual(shift_words(ws, 0), ws)
 
 
+class SubtitleInputTests(unittest.TestCase):
+    EXPECTED = ["Hello", "there,", "friend.", "Fish", "&", "chips!"]
+
+    def test_srt_words_spread_across_each_cue(self):
+        ws = read_words(FIXTURES / "sample.srt")
+        self.assertEqual([w.text for w in ws], self.EXPECTED)
+        self.assertEqual(ws[0].start, 0.5)
+        self.assertEqual(ws[2].end, 2.0)
+        self.assertEqual(ws[3].start, 3.0)
+        self.assertEqual(ws[5].end, 4.25)
+        # Same weighting as the script estimator: longer words get more time.
+        self.assertGreater(ws[0].end - ws[0].start, ws[4].end - ws[4].start)
+
+    def test_vtt_matches_srt(self):
+        self.assertEqual(read_words(FIXTURES / "sample.vtt"), read_words(FIXTURES / "sample.srt"))
+
+    def test_vtt_detected_by_header_without_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "captions.txt"
+            path.write_text((FIXTURES / "sample.vtt").read_text(encoding="utf-8"), encoding="utf-8")
+            self.assertEqual([w.text for w in read_words(path)], self.EXPECTED)
+
+    def test_zero_length_cue_keeps_its_words(self):
+        ws = parse_subtitles("1\n00:00:01,000 --> 00:00:01,000\nquick one\n")
+        self.assertEqual(ws, [Word("quick", 1.0, 1.0), Word("one", 1.0, 1.0)])
+
+    def test_cue_ending_before_it_starts_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.srt"
+            path.write_text("1\n00:00:02,000 --> 00:00:01,000\nbackwards\n", encoding="utf-8")
+            with self.assertRaises(InputFormatError):
+                read_words(path)
+
+    def test_empty_file_has_no_words(self):
+        self.assertEqual(parse_subtitles("WEBVTT\n"), [])
+
+
 class WriterTests(unittest.TestCase):
     def setUp(self):
         self.cues = group_words(
@@ -294,6 +332,12 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(code, 1)
         self.assertIn("--offset", err)
+
+    def test_convert_restyles_an_srt(self):
+        code, out, _ = self.run_cli("convert", str(FIXTURES / "sample.srt"), "-f", "vtt")
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("WEBVTT"))
+        self.assertIn("FISH & CHIPS!", out)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:
