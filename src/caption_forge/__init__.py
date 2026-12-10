@@ -7,6 +7,7 @@ from .grouping import group_words  # noqa: E402
 from .models import Cue, Word  # noqa: E402
 from .presets import PRESETS, Preset, get_preset  # noqa: E402
 from .readers import parse_words, read_words  # noqa: E402
+from .subtitles import parse_subtitles  # noqa: E402
 from .writers import to_ass, to_srt, to_vtt  # noqa: E402
 
 __all__ = [
@@ -19,6 +20,7 @@ __all__ = [
     "shift_words",
     "group_words",
     "parse_words",
+    "parse_subtitles",
     "read_words",
     "to_ass",
     "to_srt",
