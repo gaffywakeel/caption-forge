@@ -29,6 +29,13 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-chars", type=int, help="max characters per cue (preset default)")
     p.add_argument("--max-gap", type=float, default=0.6, help="silence (s) that forces a new cue")
     p.add_argument(
+        "--min-duration",
+        type=_finite_float,
+        default=0.3,
+        metavar="SECONDS",
+        help="merge or extend cues shorter than this (default 0.3; 0 turns it off)",
+    )
+    p.add_argument(
         "--offset",
         type=_finite_float,
         default=0.0,
@@ -94,7 +101,11 @@ def _render(words, args: argparse.Namespace) -> str:
         max_chars=args.max_chars,
     )
     cues = group_words(
-        words, max_words=preset.max_words, max_chars=preset.max_chars, max_gap=args.max_gap
+        words,
+        max_words=preset.max_words,
+        max_chars=preset.max_chars,
+        max_gap=args.max_gap,
+        min_duration=args.min_duration,
     )
     fmt = _resolve_format(args)
     if fmt == "ass":

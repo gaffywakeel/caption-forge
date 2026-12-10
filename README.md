@@ -50,6 +50,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `--preset` | `shorts` (default), `reels-lower`, `youtube`. Run `caption-forge presets` to list them |
 | `--max-words`, `--max-chars` | Cue size limits (each preset has its own defaults) |
 | `--max-gap` | A silence longer than this many seconds starts a new cue (default 0.6) |
+| `--min-duration SECONDS` | A cue shorter than this joins the cue before or after it when the word, character and silence limits allow; otherwise it stays on screen longer, up to this length but never past the next cue (default 0.3, `0` turns it off) |
 | `--offset SECONDS` | Shift every caption by this many seconds, for example `-1.5` when the video was trimmed. Times stop at 0, and words that would end before 0 are dropped |
 | `--font`, `--font-size`, `--highlight-color` | Style overrides for ASS output (colour is RGB hex) |
 | `--no-highlight` | One static event per cue instead of per-word highlighting |
