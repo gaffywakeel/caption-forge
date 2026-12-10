@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Read WhisperX `word_segments` output; words without timings borrow their neighbours' times (#1)
+- Read Deepgram JSON (`results.channels[0].alternatives[0].words`), preferring `punctuated_word` (#2)
 
 ## 0.1.0 (unreleased)
 

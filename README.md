@@ -3,7 +3,7 @@
 Turn word timestamps into **styled, word-by-word captions** for Shorts, Reels and TikTok, with
 no dependencies beyond Python 3.9+.
 
-- Reads word timings from **Whisper / faster-whisper**, **WhisperX**, **ElevenLabs Scribe**, or a plain JSON list
+- Reads word timings from **Whisper / faster-whisper**, **WhisperX**, **ElevenLabs Scribe**, **Deepgram**, or a plain JSON list
 - Writes **SRT**, **WebVTT**, or **ASS** with the spoken word highlighted, karaoke style
 - Groups words into short punchy cues: max words, max characters, silence and sentence breaks
 - No transcript? `caption-forge script` **estimates timings** from your script and the audio length
@@ -65,6 +65,9 @@ caption-forge convert voiceover.json -o captions.ass
 
 // ElevenLabs Scribe (spacing and audio events are skipped)
 {"words": [{"text": "Hello", "start": 0.0, "end": 0.4, "type": "word"}]}
+
+// Deepgram (first channel and alternative; "punctuated_word" is used when present)
+{"results": {"channels": [{"alternatives": [{"words": [{"word": "hello", "punctuated_word": "Hello", "start": 0.0, "end": 0.4}]}]}]}}
 ```
 
 ## Python API

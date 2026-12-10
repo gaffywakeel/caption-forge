@@ -6,6 +6,7 @@ Supported shapes (auto-detected):
 * Whisper / faster-whisper: ``{"segments": [{"words": [...]}, ...]}``
 * WhisperX:                 ``{"word_segments": [{"word": "hi", "start": 0.0, "end": 0.4, "score": 0.9}, ...]}``
 * ElevenLabs Scribe:        ``{"words": [{"text": "hi", "start": 0, "end": 0.4, "type": "word"}, ...]}``
+* Deepgram:                 ``{"results": {"channels": [{"alternatives": [{"words": [...]}]}]}}``
 """
 
 import json
@@ -84,10 +85,34 @@ def _fill_missing_times(items: List[Any]) -> List[Any]:
     return filled
 
 
+def _deepgram_words(results: Any) -> List[Any]:
+    """Words of Deepgram's first channel and alternative.
+
+    Deepgram gives each word a lower-case ``word`` and, with smart formatting
+    or punctuation on, a ``punctuated_word``; the latter is what people read.
+    """
+    try:
+        raw = results["channels"][0]["alternatives"][0]["words"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise InputFormatError(
+            "Deepgram JSON needs results.channels[0].alternatives[0].words"
+        ) from exc
+    if not isinstance(raw, list):
+        raise InputFormatError("Deepgram 'words' is not a list")
+    return [
+        {**w, "word": w["punctuated_word"]}
+        if isinstance(w, dict) and w.get("punctuated_word") is not None
+        else w
+        for w in raw
+    ]
+
+
 def _iter_raw_words(data: Any) -> Iterable[Any]:
     if isinstance(data, list):
         return data
     if isinstance(data, dict):
+        if isinstance(data.get("results"), dict) and "channels" in data["results"]:
+            return _deepgram_words(data["results"])
         if isinstance(data.get("word_segments"), list):
             # WhisperX also writes "segments"; its flat word list is simpler.
             return _fill_missing_times(data["word_segments"])
@@ -102,7 +127,8 @@ def _iter_raw_words(data: Any) -> Iterable[Any]:
             ]
     raise InputFormatError(
         "unrecognised JSON: expected a list of words, a Whisper 'segments' "
-        "object, a WhisperX 'word_segments' object, or an object with a 'words' list"
+        "object, a WhisperX 'word_segments' object, a Deepgram 'results' object, "
+        "or an object with a 'words' list"
     )
 
 
