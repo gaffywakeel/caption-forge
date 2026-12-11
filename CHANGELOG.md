@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Grouping no longer ends a sentence on a lone word: 3 + 1 is rebalanced to 2 + 2 when it fits `max_chars` (`group_words(avoid_orphans=False)` keeps the old split) (#9)
 - `--min-duration SECONDS` (default 0.3) merges or extends cues too short to read; `group_words(min_duration=...)` in the API, off by default (#8)
 - `convert` reads existing `.srt` and `.vtt` files, estimating word times within each cue (#5)
 - OpenAI `verbose_json` word timestamps are read even when the response also has `segments` (#4)
