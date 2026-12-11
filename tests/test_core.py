@@ -158,6 +158,58 @@ class GroupingTests(unittest.TestCase):
         self.assertEqual((cue.start, cue.end), (0.2, 0.9))
 
 
+class OrphanTests(unittest.TestCase):
+    def test_four_word_sentence_splits_two_and_two(self):
+        ws = words(("We", 0, 0.2), ("ship", 0.2, 0.5), ("it", 0.5, 0.6), ("today.", 0.6, 1.0))
+        self.assertEqual([c.text for c in group_words(ws, max_chars=100)], ["We ship", "it today."])
+
+    def test_can_be_turned_off(self):
+        ws = words(("We", 0, 0.2), ("ship", 0.2, 0.5), ("it", 0.5, 0.6), ("today.", 0.6, 1.0))
+        cues = group_words(ws, max_chars=100, avoid_orphans=False)
+        self.assertEqual([c.text for c in cues], ["We ship it", "today."])
+
+    def test_last_word_of_the_input_counts_as_a_sentence_end(self):
+        ws = words(("and", 0, 0.2), ("so", 0.2, 0.4), ("we", 0.4, 0.6), ("go", 0.6, 0.9))
+        self.assertEqual([c.text for c in group_words(ws, max_chars=100)], ["and so", "we go"])
+
+    def test_lone_word_mid_sentence_is_left_alone(self):
+        ws = words(
+            ("one", 0, 0.1), ("two", 0.1, 0.2), ("three", 0.2, 0.3),
+            ("four", 0.3, 0.4),
+            ("five", 2.0, 2.5),
+        )
+        # "four" is alone because of the silence after it, not a sentence end.
+        cues = group_words(ws, max_chars=100)
+        self.assertEqual([c.text for c in cues], ["one two three", "four", "five"])
+
+    def test_not_when_the_new_cue_would_exceed_max_chars(self):
+        ws = words(("a", 0, 0.1), ("b", 0.1, 0.2), ("extraordinary", 0.2, 0.6), ("end.", 0.6, 0.9))
+        # "a b extraordinary" is 17 characters; "extraordinary end." would be 18.
+        cues = group_words(ws, max_words=3, max_chars=17)
+        self.assertEqual([c.text for c in cues], ["a b extraordinary", "end."])
+
+    def test_not_across_a_silence(self):
+        ws = words(("We", 0, 0.2), ("ship", 0.2, 0.5), ("it", 0.5, 0.6), ("today.", 2.0, 2.4))
+        cues = group_words(ws, max_chars=100, max_gap=0.6)
+        self.assertEqual([c.text for c in cues], ["We ship it", "today."])
+
+    def test_not_when_the_lone_word_is_its_own_sentence(self):
+        ws = words(("We", 0, 0.2), ("shipped", 0.2, 0.5), ("it.", 0.5, 0.6), ("Yes!", 0.7, 1.0))
+        cues = group_words(ws, max_chars=100)
+        self.assertEqual([c.text for c in cues], ["We shipped it.", "Yes!"])
+
+    def test_not_when_the_cue_before_would_keep_one_word(self):
+        ws = words(("Go", 0, 0.2), ("now", 0.2, 0.4), ("please.", 0.4, 0.8))
+        cues = group_words(ws, max_words=2, max_chars=100)
+        self.assertEqual([c.text for c in cues], ["Go now", "please."])
+
+    def test_rebalanced_sentence_no_longer_needs_min_duration(self):
+        ws = words(("one", 0.0, 0.3), ("two", 0.3, 0.6), ("three", 0.6, 0.9), ("four.", 1.0, 1.1))
+        cues = group_words(ws, max_words=3, max_chars=100, min_duration=0.3)
+        self.assertEqual([c.text for c in cues], ["one two", "three four."])
+        self.assertEqual(cues[1].end, 1.1)
+
+
 class MinDurationTests(unittest.TestCase):
     def test_off_by_default_in_the_api(self):
         ws = words(("Go.", 0.0, 0.1), ("Now", 0.1, 0.5))
@@ -190,7 +242,9 @@ class MinDurationTests(unittest.TestCase):
             ("four.", 1.0, 1.1),
             ("five", 1.2, 1.4), ("six", 1.4, 1.6), ("seven", 1.6, 1.9),
         )
-        cues = group_words(ws, max_words=3, max_chars=100, min_duration=0.3)
+        cues = group_words(
+            ws, max_words=3, max_chars=100, min_duration=0.3, avoid_orphans=False
+        )
         self.assertEqual([c.text for c in cues], ["one two three", "four.", "five six seven"])
         self.assertEqual(cues[1].end, 1.2)  # held until "five" starts, no overlap
         self.assertEqual(cues[2].start, 1.2)

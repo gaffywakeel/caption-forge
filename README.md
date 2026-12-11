@@ -5,7 +5,8 @@ no dependencies beyond Python 3.9+.
 
 - Reads word timings from **Whisper / faster-whisper**, the **OpenAI API**, **WhisperX**, **ElevenLabs Scribe**, **Deepgram**, **AssemblyAI**, or a plain JSON list
 - Writes **SRT**, **WebVTT**, or **ASS** with the spoken word highlighted, karaoke style
-- Groups words into short punchy cues: max words, max characters, silence and sentence breaks
+- Groups words into short punchy cues: max words, max characters, silence and sentence breaks,
+  without leaving a lone word at the end of a sentence (3 + 1 becomes 2 + 2)
 - No transcript? `caption-forge script` **estimates timings** from your script and the audio length
 - Presets for vertical (`shorts`, `reels-lower`) and widescreen (`youtube`) video
 
