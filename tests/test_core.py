@@ -19,6 +19,7 @@ from caption_forge import (
     to_vtt,
 )
 from caption_forge.cli import main
+from caption_forge.writers import split_lines
 from caption_forge.readers import InputFormatError, read_words
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -346,6 +347,66 @@ class SubtitleInputTests(unittest.TestCase):
         self.assertEqual(parse_subtitles("WEBVTT\n"), [])
 
 
+class TwoLineTests(unittest.TestCase):
+    SENTENCE = "This sentence is long enough to wrap onto two lines"
+
+    def cue(self, text=SENTENCE):
+        tokens = text.split()
+        return group_words(
+            words(*[(t, i, i + 1) for i, t in enumerate(tokens)]),
+            max_words=len(tokens),
+            max_chars=100,
+        )
+
+    def test_balanced_split(self):
+        texts = self.SENTENCE.split()
+        lines = split_lines(texts, max_lines=2, max_chars=42)
+        top, bottom = (" ".join(texts[i] for i in line) for line in lines)
+        self.assertEqual((top, bottom), ("This sentence is long enough", "to wrap onto two lines"))
+
+    def test_short_cue_stays_on_one_line(self):
+        # 21 characters is exactly half of 42: not over it, so no break.
+        texts = "Short and sweet, okay".split()
+        self.assertEqual(len(" ".join(texts)), 21)
+        self.assertEqual(split_lines(texts, max_lines=2, max_chars=42), [[0, 1, 2, 3]])
+
+    def test_top_line_is_the_shorter_one_on_a_tie(self):
+        lines = split_lines(["aaaa", "bb", "cccc"], max_lines=2, max_chars=10)
+        self.assertEqual(lines, [[0], [1, 2]])
+
+    def test_single_word_and_one_line_presets_never_break(self):
+        self.assertEqual(split_lines(["Supercalifragilistic"], 2, 10), [[0]])
+        self.assertEqual(split_lines(["a", "long", "cue", "here"], 1, 4), [[0, 1, 2, 3]])
+
+    def test_youtube_srt_and_vtt_use_a_newline(self):
+        yt = get_preset("youtube")
+        self.assertEqual(yt.max_lines, 2)
+        expected = "This sentence is long enough\nto wrap onto two lines\n"
+        self.assertIn(expected, to_srt(self.cue(), yt))
+        self.assertIn(expected, to_vtt(self.cue(), yt))
+
+    def test_youtube_ass_uses_backslash_n_in_every_highlight_event(self):
+        out = to_ass(self.cue(), get_preset("youtube", highlight_color="FFE000"))
+        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        self.assertEqual(len(dialogues), 10)
+        for line in dialogues:
+            self.assertEqual(line.count("\\N"), 1)
+        self.assertIn("{\\c&H0000E0FF}This{\\r} sentence is long enough\\Nto wrap", dialogues[0])
+
+    def test_youtube_ass_without_highlight(self):
+        out = to_ass(self.cue(), get_preset("youtube"), highlight=False)
+        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        self.assertEqual(len(dialogues), 1)
+        self.assertTrue(dialogues[0].endswith("This sentence is long enough\\Nto wrap onto two lines"))
+
+    def test_shorts_preset_keeps_one_line(self):
+        self.assertNotIn("enough\nto", to_srt(self.cue(), get_preset("shorts")))
+
+    def test_max_lines_is_validated(self):
+        with self.assertRaises(ValueError):
+            get_preset("shorts", max_lines=3)
+
+
 class WriterTests(unittest.TestCase):
     def setUp(self):
         self.cues = group_words(
@@ -512,6 +573,15 @@ class CliTests(unittest.TestCase):
         code, _, err = self.run_cli_stdin("{not json", "convert", "-")
         self.assertEqual(code, 2)
         self.assertIn("<stdin>: not valid JSON", err)
+
+    def test_max_lines_option(self):
+        args = ("convert", str(FIXTURES / "whisper.json"), "-f", "srt", "--preset", "youtube")
+        code, two, _ = self.run_cli(*args)
+        self.assertEqual(code, 0)
+        code, one, _ = self.run_cli(*args, "--max-lines", "1")
+        self.assertEqual(code, 0)
+        self.assertGreater(two.count("\n"), one.count("\n"))
+        self.assertEqual(two.replace("\n", " ").split(), one.replace("\n", " ").split())
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:

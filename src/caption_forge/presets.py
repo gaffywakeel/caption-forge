@@ -22,6 +22,12 @@ class Preset:
     uppercase: bool = True
     max_words: int = 3
     max_chars: int = 18
+    # 2 breaks a cue longer than half of max_chars into two balanced lines.
+    max_lines: int = 1
+
+    def __post_init__(self) -> None:
+        if self.max_lines not in (1, 2):
+            raise ValueError(f"max_lines must be 1 or 2, got {self.max_lines!r}")
 
 
 PRESETS: Dict[str, Preset] = {
@@ -44,6 +50,7 @@ PRESETS: Dict[str, Preset] = {
         highlight_color="FFFFFF",
         max_words=10,
         max_chars=42,
+        max_lines=2,
     ),
 }
 

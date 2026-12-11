@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Presets have `max_lines`; the `youtube` preset breaks long cues into two balanced lines (`\N` in ASS, a newline in SRT/VTT), and `--max-lines` overrides it (#10)
 - `convert -` reads word-timing JSON, SRT or WebVTT from stdin (#6)
 - Grouping no longer ends a sentence on a lone word: 3 + 1 is rebalanced to 2 + 2 when it fits `max_chars` (`group_words(avoid_orphans=False)` keeps the old split) (#9)
 - `--min-duration SECONDS` (default 0.3) merges or extends cues too short to read; `group_words(min_duration=...)` in the API, off by default (#8)

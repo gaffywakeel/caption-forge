@@ -8,7 +8,7 @@ no dependencies beyond Python 3.9+.
 - Groups words into short punchy cues: max words, max characters, silence and sentence breaks,
   without leaving a lone word at the end of a sentence (3 + 1 becomes 2 + 2)
 - No transcript? `caption-forge script` **estimates timings** from your script and the audio length
-- Presets for vertical (`shorts`, `reels-lower`) and widescreen (`youtube`) video
+- Presets for vertical (`shorts`, `reels-lower`) and widescreen (`youtube`, two-line) video
 
 ## Install
 
@@ -53,6 +53,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `-f, --format` | Force a format: `srt`, `vtt` or `ass` |
 | `--preset` | `shorts` (default), `reels-lower`, `youtube`. Run `caption-forge presets` to list them |
 | `--max-words`, `--max-chars` | Cue size limits (each preset has its own defaults) |
+| `--max-lines 1\|2` | `2` breaks a cue longer than half of `--max-chars` into two balanced lines (`youtube` uses 2, the vertical presets 1) |
 | `--max-gap` | A silence longer than this many seconds starts a new cue (default 0.6) |
 | `--min-duration SECONDS` | A cue shorter than this joins the cue before or after it when the word, character and silence limits allow; otherwise it stays on screen longer, up to this length but never past the next cue (default 0.3, `0` turns it off) |
 | `--offset SECONDS` | Shift every caption by this many seconds, for example `-1.5` when the video was trimmed. Times stop at 0, and words that would end before 0 are dropped |
