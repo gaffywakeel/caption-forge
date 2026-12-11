@@ -172,6 +172,29 @@ def parse_words(data: Any) -> List[Word]:
 SUBTITLE_SUFFIXES = (".srt", ".vtt")
 
 
+def parse_text(text: str, source: str = "<stdin>") -> List[Word]:
+    """Parse word-timing JSON or SRT/WebVTT text that has no file name to go by.
+
+    Used for standard input: text that starts with ``[`` or ``{`` is read as
+    JSON, anything else as subtitles (``WEBVTT`` marks WebVTT, otherwise SRT).
+    """
+    text = text.lstrip("\ufeff")
+    return _parse(text, source, subtitles=not text.lstrip().startswith(("[", "{")))
+
+
+def _parse(text: str, source: str, subtitles: bool) -> List[Word]:
+    if subtitles or text.lstrip().startswith("WEBVTT"):
+        try:
+            return parse_subtitles(text)
+        except SubtitleFormatError as exc:
+            raise InputFormatError(f"{source}: {exc}") from exc
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise InputFormatError(f"{source}: not valid JSON ({exc})") from exc
+    return parse_words(data)
+
+
 def read_words(path: Union[str, Path]) -> List[Word]:
     """Load a JSON file of word timings, or an ``.srt``/``.vtt`` subtitle file.
 
@@ -180,13 +203,4 @@ def read_words(path: Union[str, Path]) -> List[Word]:
     """
     with open(path, encoding="utf-8-sig") as fh:
         text = fh.read()
-    if Path(path).suffix.lower() in SUBTITLE_SUFFIXES or text.lstrip().startswith("WEBVTT"):
-        try:
-            return parse_subtitles(text)
-        except SubtitleFormatError as exc:
-            raise InputFormatError(f"{path}: {exc}") from exc
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise InputFormatError(f"{path}: not valid JSON ({exc})") from exc
-    return parse_words(data)
+    return _parse(text, str(path), subtitles=Path(path).suffix.lower() in SUBTITLE_SUFFIXES)
