@@ -35,10 +35,37 @@ def _ass_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
 
 
+def split_lines(texts: Sequence[str], max_lines: int, max_chars: int) -> List[List[int]]:
+    """Group word indexes into lines.
+
+    With ``max_lines=2``, a cue longer than half of ``max_chars`` is broken into
+    two lines as close to equal length as possible (the top line is the shorter
+    one when there is a choice). Otherwise every word stays on one line.
+    """
+    indexes = list(range(len(texts)))
+    if max_lines < 2 or len(texts) < 2 or len(" ".join(texts)) <= max_chars / 2:
+        return [indexes]
+
+    def key(k: int):
+        top, bottom = len(" ".join(texts[:k])), len(" ".join(texts[k:]))
+        return (max(top, bottom), top > bottom)
+
+    k = min(range(1, len(texts)), key=key)
+    return [indexes[:k], indexes[k:]]
+
+
+def _plain_text(cue: Cue, preset: Preset = None) -> str:
+    texts = [w.text.upper() if preset and preset.uppercase else w.text for w in cue.words]
+    if preset is None:
+        return " ".join(texts)
+    lines = split_lines(texts, preset.max_lines, preset.max_chars)
+    return "\n".join(" ".join(texts[i] for i in line) for line in lines)
+
+
 def to_srt(cues: Sequence[Cue], preset: Preset = None) -> str:
     blocks = []
     for i, cue in enumerate(cues, start=1):
-        text = cue.text.upper() if preset and preset.uppercase else cue.text
+        text = _plain_text(cue, preset)
         blocks.append(f"{i}\n{_clock(cue.start, ',')} --> {_clock(cue.end, ',')}\n{text}\n")
     return "\n".join(blocks)
 
@@ -46,7 +73,7 @@ def to_srt(cues: Sequence[Cue], preset: Preset = None) -> str:
 def to_vtt(cues: Sequence[Cue], preset: Preset = None) -> str:
     lines = ["WEBVTT", ""]
     for cue in cues:
-        text = cue.text.upper() if preset and preset.uppercase else cue.text
+        text = _plain_text(cue, preset)
         lines += [f"{_clock(cue.start, '.')} --> {_clock(cue.end, '.')}", text, ""]
     return "\n".join(lines)
 
@@ -86,24 +113,33 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
     def fmt(text: str) -> str:
         return _ass_escape(text.upper() if p.uppercase else text)
 
+    def join(parts: List[str], lines: List[List[int]]) -> str:
+        return "\\N".join(" ".join(parts[i] for i in line) for line in lines)
+
     hl = _ass_color(p.highlight_color)
     events: List[str] = []
     for cue in cues:
+        texts = [fmt(w.text) for w in cue.words]
+        lines = split_lines(
+            [w.text.upper() if p.uppercase else w.text for w in cue.words],
+            p.max_lines,
+            p.max_chars,
+        )
         if not highlight or p.highlight_color.upper() == p.primary_color.upper():
             events.append(
                 f"Dialogue: 0,{_ass_clock(cue.start)},{_ass_clock(cue.end)},Default,,0,0,0,,"
-                + fmt(cue.text)
+                + join(texts, lines)
             )
             continue
         for i, word in enumerate(cue.words):
             # Hold each frame until the next word starts so the cue never flickers off.
             end = cue.words[i + 1].start if i + 1 < len(cue.words) else cue.end
-            parts = []
-            for j, w in enumerate(cue.words):
-                parts.append(f"{{\\c{hl}}}{fmt(w.text)}{{\\r}}" if j == i else fmt(w.text))
+            parts = [
+                f"{{\\c{hl}}}{t}{{\\r}}" if j == i else t for j, t in enumerate(texts)
+            ]
             events.append(
                 f"Dialogue: 0,{_ass_clock(word.start)},{_ass_clock(end)},Default,,0,0,0,,"
-                + " ".join(parts)
+                + join(parts, lines)
             )
     return "\n".join(header + events) + "\n"
 

@@ -27,6 +27,12 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--preset", default="shorts", choices=sorted(PRESETS))
     p.add_argument("--max-words", type=int, help="max words per cue (preset default)")
     p.add_argument("--max-chars", type=int, help="max characters per cue (preset default)")
+    p.add_argument(
+        "--max-lines",
+        type=int,
+        choices=[1, 2],
+        help="2 breaks cues longer than half of --max-chars into two lines (preset default)",
+    )
     p.add_argument("--max-gap", type=float, default=0.6, help="silence (s) that forces a new cue")
     p.add_argument(
         "--min-duration",
@@ -99,6 +105,7 @@ def _render(words, args: argparse.Namespace) -> str:
         uppercase=uppercase,
         max_words=args.max_words,
         max_chars=args.max_chars,
+        max_lines=args.max_lines,
     )
     cues = group_words(
         words,
@@ -126,7 +133,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.command == "presets":
             for name, p in PRESETS.items():
                 print(f"{name:12} {p.width}x{p.height}  {p.font} {p.font_size}px  "
-                      f"max {p.max_words} words / {p.max_chars} chars")
+                      f"max {p.max_words} words / {p.max_chars} chars / {p.max_lines} line"
+                      + ("s" if p.max_lines > 1 else ""))
             return 0
         if args.command == "convert":
             if args.input == "-":
