@@ -10,7 +10,7 @@ from . import __version__
 from .align import estimate_words, shift_words
 from .grouping import group_words
 from .presets import PRESETS, get_preset
-from .readers import InputFormatError, read_words
+from .readers import InputFormatError, parse_text, read_words
 from .writers import WRITERS
 
 
@@ -65,7 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
     conv.add_argument(
         "input",
         help="JSON from Whisper, WhisperX, ElevenLabs Scribe, Deepgram, AssemblyAI, "
-        "a plain word list, or an .srt/.vtt file",
+        "a plain word list, or an .srt/.vtt file ('-' for stdin)",
     )
     _add_output_args(conv)
 
@@ -129,7 +129,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                       f"max {p.max_words} words / {p.max_chars} chars")
             return 0
         if args.command == "convert":
-            words = read_words(args.input)
+            if args.input == "-":
+                words = parse_text(sys.stdin.read())
+            else:
+                words = read_words(args.input)
         else:
             script = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(
                 encoding="utf-8"

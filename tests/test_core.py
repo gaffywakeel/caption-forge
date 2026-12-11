@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 from caption_forge import (
@@ -419,6 +420,44 @@ class CliTests(unittest.TestCase):
             code, _, err = self.run_cli("convert", str(path), "--min-duration", "-1")
             self.assertEqual(code, 2)
             self.assertIn("min_duration", err)
+
+    def run_cli_stdin(self, text, *argv):
+        with mock.patch("sys.stdin", io.StringIO(text)):
+            return self.run_cli(*argv)
+
+    def test_convert_reads_json_from_stdin(self):
+        fixture = FIXTURES / "whisper.json"
+        _, from_file, _ = self.run_cli("convert", str(fixture), "-f", "srt")
+        code, from_stdin, _ = self.run_cli_stdin(
+            fixture.read_text(encoding="utf-8"), "convert", "-", "-f", "srt"
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(from_stdin, from_file)
+
+    def test_convert_reads_subtitles_from_stdin(self):
+        for name in ("sample.srt", "sample.vtt"):
+            fixture = FIXTURES / name
+            _, from_file, _ = self.run_cli("convert", str(fixture), "-f", "vtt")
+            code, from_stdin, _ = self.run_cli_stdin(
+                fixture.read_text(encoding="utf-8"), "convert", "-", "-f", "vtt"
+            )
+            self.assertEqual(code, 0, name)
+            self.assertEqual(from_stdin, from_file, name)
+
+    def test_convert_stdin_writes_output_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.srt"
+            code, _, _ = self.run_cli_stdin(
+                "\ufeff" + (FIXTURES / "whisper.json").read_text(encoding="utf-8"),
+                "convert", "-", "-o", str(dest),
+            )
+            self.assertEqual(code, 0)
+            self.assertIn("WELCOME TO", dest.read_text(encoding="utf-8"))
+
+    def test_convert_bad_stdin_names_stdin(self):
+        code, _, err = self.run_cli_stdin("{not json", "convert", "-")
+        self.assertEqual(code, 2)
+        self.assertIn("<stdin>: not valid JSON", err)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:

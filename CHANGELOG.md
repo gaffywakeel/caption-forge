@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `convert -` reads word-timing JSON, SRT or WebVTT from stdin (#6)
 - `--min-duration SECONDS` (default 0.3) merges or extends cues too short to read; `group_words(min_duration=...)` in the API, off by default (#8)
 - `convert` reads existing `.srt` and `.vtt` files, estimating word times within each cue (#5)
 - OpenAI `verbose_json` word timestamps are read even when the response also has `segments` (#4)
