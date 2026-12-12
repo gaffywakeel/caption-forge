@@ -128,6 +128,36 @@ class ReaderTests(unittest.TestCase):
         ws = parse_words([{"text": "b", "start": 1, "end": 2}, {"text": "a", "start": 0, "end": 1}])
         self.assertEqual([w.text for w in ws], ["a", "b"])
 
+    def test_overlapping_words_are_clamped_to_the_next_start(self):
+        ws = parse_words(
+            [
+                {"text": "one", "start": 0.0, "end": 0.6},
+                {"text": "two", "start": 0.5, "end": 1.0},
+                {"text": "three", "start": 1.0, "end": 1.4},
+            ]
+        )
+        self.assertEqual(
+            ws, [Word("one", 0.0, 0.5), Word("two", 0.5, 1.0), Word("three", 1.0, 1.4)]
+        )
+
+    def test_words_starting_together_are_clamped_to_zero_length(self):
+        ws = parse_words(
+            [{"text": "a", "start": 1.0, "end": 1.5}, {"text": "b", "start": 1.0, "end": 1.2}]
+        )
+        # Sorted by (start, end), so "b" comes first and is the one clamped.
+        self.assertEqual(ws, [Word("b", 1.0, 1.0), Word("a", 1.0, 1.5)])
+
+    def test_overlap_fixture_gives_no_overlapping_ass_events(self):
+        ws = read_words(FIXTURES / "overlapping.json")
+        for a, b in zip(ws, ws[1:]):
+            self.assertLessEqual(a.end, b.start)
+        ass = to_ass(group_words(ws, max_words=3))
+        times = [
+            line.split(",")[1:3] for line in ass.splitlines() if line.startswith("Dialogue:")
+        ]
+        for (_, end), (start, _) in zip(times, times[1:]):
+            self.assertLessEqual(end, start)
+
     def test_bad_shapes(self):
         with self.assertRaises(InputFormatError):
             parse_words({"nope": 1})
