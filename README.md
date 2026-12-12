@@ -87,6 +87,9 @@ caption-forge convert voiceover.json -o captions.ass
 {"id": "...", "status": "completed", "audio_duration": 3, "words": [{"text": "Hello", "start": 0, "end": 400}]}
 ```
 
+When a word ends after the next one starts, as some ASR outputs do, its end is clamped to
+the next word's start, so highlights and cues never overlap.
+
 ### Existing subtitles (SRT / WebVTT)
 
 `convert` also takes `.srt` and `.vtt` files (a file that starts with `WEBVTT` is read as

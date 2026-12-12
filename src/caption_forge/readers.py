@@ -161,12 +161,30 @@ def _iter_raw_words(data: Any) -> Iterable[Any]:
     )
 
 
+def clamp_overlaps(words: List[Word]) -> List[Word]:
+    """End each word no later than the next one starts.
+
+    Some ASR outputs let word N+1 start before word N ends. Left alone, the
+    ASS writer then shows two highlights at once and cues can overlap. The
+    words must already be sorted by start time.
+    """
+    clamped = list(words)
+    for i in range(len(clamped) - 1):
+        word, next_start = clamped[i], clamped[i + 1].start
+        if word.end > next_start:
+            clamped[i] = Word(word.text, word.start, max(word.start, next_start))
+    return clamped
+
+
 def parse_words(data: Any) -> List[Word]:
-    """Turn already-loaded JSON data into a sorted list of :class:`Word`."""
+    """Turn already-loaded JSON data into a sorted list of :class:`Word`.
+
+    Overlapping words are clamped so each ends where the next one starts.
+    """
     words = [_word_from_dict(item, i) for i, item in enumerate(_iter_raw_words(data))]
     words = [w for w in words if w.text]
     words.sort(key=lambda w: (w.start, w.end))
-    return words
+    return clamp_overlaps(words)
 
 
 SUBTITLE_SUFFIXES = (".srt", ".vtt")
