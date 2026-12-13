@@ -4,7 +4,8 @@ Turn word timestamps into **styled, word-by-word captions** for Shorts, Reels an
 no dependencies beyond Python 3.9+.
 
 - Reads word timings from **Whisper / faster-whisper**, the **OpenAI API**, **WhisperX**, **ElevenLabs Scribe**, **Deepgram**, **AssemblyAI**, or a plain JSON list
-- Writes **SRT**, **WebVTT**, or **ASS** with the spoken word highlighted, karaoke style
+- Writes **SRT**, **WebVTT**, or **ASS** with the spoken word highlighted, karaoke style, or
+  **JSON** for web players (Remotion, React, plain JS) that animate captions themselves
 - Groups words into short punchy cues: max words, max characters, silence and sentence breaks,
   without leaving a lone word at the end of a sentence (3 + 1 becomes 2 + 2)
 - No transcript? `caption-forge script` **estimates timings** from your script and the audio length
@@ -24,6 +25,9 @@ caption-forge convert words.json -o captions.ass
 
 # Plain SRT for any editor
 caption-forge convert words.json -o captions.srt
+
+# Cues and word timings as JSON for a web player
+caption-forge convert words.json -o captions.json
 
 # Restyle subtitles you already have (.srt or .vtt)
 caption-forge convert existing.srt -o captions.ass
@@ -49,8 +53,8 @@ caption-forge convert voiceover.json -o captions.ass
 
 | Flag | What it does |
 | --- | --- |
-| `-o, --output` | Output file; the format comes from the extension (`.srt`, `.vtt`, `.ass`) |
-| `-f, --format` | Force a format: `srt`, `vtt` or `ass` |
+| `-o, --output` | Output file; the format comes from the extension (`.srt`, `.vtt`, `.ass`, `.json`) |
+| `-f, --format` | Force a format: `srt`, `vtt`, `ass` or `json` |
 | `--preset` | `shorts` (default), `reels-lower`, `youtube`. Run `caption-forge presets` to list them |
 | `--max-words`, `--max-chars` | Cue size limits (each preset has its own defaults) |
 | `--max-lines 1\|2` | `2` breaks a cue longer than half of `--max-chars` into two balanced lines (`youtube` uses 2, the vertical presets 1) |
@@ -104,6 +108,29 @@ real word timestamps when you have them.
 Pass `-` as the input to read from stdin, as `script -` does. With no file extension to go
 by, text that starts with `[` or `{` is read as JSON and anything else as subtitles (WebVTT
 when it starts with `WEBVTT`, otherwise SRT).
+
+## JSON output
+
+`-f json` (or an `-o` file ending in `.json`) writes the grouped cues with their word
+timings, so a web player can draw and animate the captions itself:
+
+```json
+[
+  {
+    "start": 0.0,
+    "end": 1.25,
+    "text": "HI THERE",
+    "words": [
+      {"text": "HI", "start": 0.0, "end": 0.5},
+      {"text": "THERE", "start": 0.5, "end": 1.25}
+    ]
+  }
+]
+```
+
+Times are seconds, rounded to milliseconds. The preset and `--case` set the casing, and the
+grouping options decide the cues; `text` is the cue's words joined by single spaces, with no
+line breaks. Style options such as `--font` and `--highlight-color` only affect ASS.
 
 ## Python API
 

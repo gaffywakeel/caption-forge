@@ -15,6 +15,7 @@ from caption_forge import (
     parse_words,
     shift_words,
     to_ass,
+    to_json,
     to_srt,
     to_vtt,
 )
@@ -478,6 +479,49 @@ class WriterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             get_preset("nope")
 
+    def test_json_shape(self):
+        data = json.loads(to_json(self.cues))
+        self.assertEqual(
+            data[0],
+            {
+                "start": 0,
+                "end": 1.25,
+                "text": "hi there",
+                "words": [
+                    {"text": "hi", "start": 0, "end": 0.5},
+                    {"text": "there", "start": 0.5, "end": 1.25},
+                ],
+            },
+        )
+        self.assertEqual(data[1]["start"], 61.0)
+        self.assertEqual(data[1]["end"], 3725.5)
+        self.assertEqual(len(data), 2)
+
+    def test_json_rounds_to_milliseconds(self):
+        data = json.loads(to_json(group_words(words(("a", 0.12345, 0.98765)))))
+        self.assertEqual((data[0]["start"], data[0]["end"]), (0.123, 0.988))
+        self.assertEqual(data[0]["words"][0]["start"], 0.123)
+
+    def test_json_follows_preset_casing_without_line_breaks(self):
+        cue = group_words(
+            words(("Never", 0, 0.4), ("gonna", 0.4, 0.8), ("stop", 0.8, 1.2), ("now", 1.2, 1.5)),
+            max_words=4,
+            max_chars=60,
+        )
+        data = json.loads(to_json(cue, get_preset("shorts", max_chars=10, max_lines=2)))
+        self.assertEqual(data[0]["text"], "NEVER GONNA STOP NOW")
+        self.assertEqual([w["text"] for w in data[0]["words"]], ["NEVER", "GONNA", "STOP", "NOW"])
+        kept = json.loads(to_json(cue, get_preset("shorts", uppercase=False)))
+        self.assertEqual(kept[0]["text"], "Never gonna stop now")
+
+    def test_json_keeps_non_ascii_text(self):
+        out = to_json(group_words(words(("café", 0, 0.5))))
+        self.assertIn('"café"', out)
+        self.assertTrue(out.endswith("]\n"))
+
+    def test_json_empty(self):
+        self.assertEqual(json.loads(to_json([])), [])
+
 
 class CliTests(unittest.TestCase):
     def run_cli(self, *argv):
@@ -497,6 +541,26 @@ class CliTests(unittest.TestCase):
             code, _, _ = self.run_cli("convert", str(FIXTURES / "whisper.json"), "-o", str(dest))
             self.assertEqual(code, 0)
             self.assertTrue(dest.read_text().startswith("[Script Info]"))
+
+    def test_json_format_flag(self):
+        code, out, _ = self.run_cli(
+            "convert", str(FIXTURES / "whisper.json"), "-f", "json", "--case", "keep"
+        )
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        source = read_words(FIXTURES / "whisper.json")
+        self.assertEqual([w["text"] for cue in data for w in cue["words"]], [w.text for w in source])
+        for cue in data:
+            self.assertEqual(cue["text"], " ".join(w["text"] for w in cue["words"]))
+            self.assertEqual(cue["start"], cue["words"][0]["start"])
+            self.assertEqual(cue["end"], cue["words"][-1]["end"])
+
+    def test_json_format_from_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.json"
+            code, _, _ = self.run_cli("convert", str(FIXTURES / "whisper.json"), "-o", str(dest))
+            self.assertEqual(code, 0)
+            self.assertIsInstance(json.loads(dest.read_text(encoding="utf-8")), list)
 
     def test_script_command(self):
         with tempfile.TemporaryDirectory() as tmp:

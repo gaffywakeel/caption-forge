@@ -1,5 +1,6 @@
-"""Serialise cues to SRT, WebVTT and Advanced SubStation Alpha (ASS)."""
+"""Serialise cues to SRT, WebVTT, Advanced SubStation Alpha (ASS) and JSON."""
 
+import json
 from typing import Callable, Dict, List, Sequence
 
 from .models import Cue
@@ -144,4 +145,34 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
     return "\n".join(header + events) + "\n"
 
 
-WRITERS: Dict[str, Callable[..., str]] = {"srt": to_srt, "vtt": to_vtt, "ass": to_ass}
+def to_json(cues: Sequence[Cue], preset: Preset = None) -> str:
+    """JSON for web players: ``[{start, end, text, words: [{text, start, end}]}]``.
+
+    Times are seconds rounded to milliseconds. The preset only sets the casing;
+    ``text`` is the cue's words joined by single spaces, with no line breaks.
+    """
+
+    def case(text: str) -> str:
+        return text.upper() if preset and preset.uppercase else text
+
+    data = [
+        {
+            "start": round(cue.start, 3),
+            "end": round(cue.end, 3),
+            "text": " ".join(case(w.text) for w in cue.words),
+            "words": [
+                {"text": case(w.text), "start": round(w.start, 3), "end": round(w.end, 3)}
+                for w in cue.words
+            ],
+        }
+        for cue in cues
+    ]
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+WRITERS: Dict[str, Callable[..., str]] = {
+    "srt": to_srt,
+    "vtt": to_vtt,
+    "ass": to_ass,
+    "json": to_json,
+}
