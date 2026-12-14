@@ -32,6 +32,23 @@ def _ass_color(rgb_hex: str) -> str:
     return f"&H00{b}{g}{r}"
 
 
+# Pop animation: the active word grows to POP_SCALE % and settles back to 100 %.
+POP_SCALE = 115
+POP_MS = 160
+
+
+def _pop_tags(duration_ms: int) -> str:
+    """ASS transforms for the pop, squeezed into ``duration_ms`` when the word is short."""
+    total = min(POP_MS, duration_ms)
+    if total < 2:
+        return ""
+    half = total // 2
+    return (
+        f"{{\\t(0,{half},\\fscx{POP_SCALE}\\fscy{POP_SCALE})"
+        f"\\t({half},{total},\\fscx100\\fscy100)}}"
+    )
+
+
 def _ass_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
 
@@ -118,6 +135,8 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
         return "\\N".join(" ".join(parts[i] for i in line) for line in lines)
 
     hl = _ass_color(p.highlight_color)
+    recolour = p.highlight_color.upper() != p.primary_color.upper()
+    pop = p.animation == "pop"
     events: List[str] = []
     for cue in cues:
         texts = [fmt(w.text) for w in cue.words]
@@ -126,7 +145,7 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
             p.max_lines,
             p.max_chars,
         )
-        if not highlight or p.highlight_color.upper() == p.primary_color.upper():
+        if not highlight or not (recolour or pop):
             events.append(
                 f"Dialogue: 0,{_ass_clock(cue.start)},{_ass_clock(cue.end)},Default,,0,0,0,,"
                 + join(texts, lines)
@@ -135,9 +154,15 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
         for i, word in enumerate(cue.words):
             # Hold each frame until the next word starts so the cue never flickers off.
             end = cue.words[i + 1].start if i + 1 < len(cue.words) else cue.end
-            parts = [
-                f"{{\\c{hl}}}{t}{{\\r}}" if j == i else t for j, t in enumerate(texts)
-            ]
+            active = texts[i]
+            if recolour:
+                active = f"{{\\c{hl}}}{active}"
+            if pop:
+                # \t times count from the event start, which is this word's start.
+                active = _pop_tags(int(round((end - word.start) * 1000))) + active
+            if active != texts[i]:
+                active += "{\\r}"
+            parts = [active if j == i else t for j, t in enumerate(texts)]
             events.append(
                 f"Dialogue: 0,{_ass_clock(word.start)},{_ass_clock(end)},Default,,0,0,0,,"
                 + join(parts, lines)

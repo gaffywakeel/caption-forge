@@ -1,7 +1,9 @@
 """Named style presets for ASS output and default grouping."""
 
 from dataclasses import dataclass, replace
-from typing import Dict
+from typing import Dict, Tuple
+
+ANIMATIONS: Tuple[str, ...] = ("none", "pop")
 
 
 @dataclass(frozen=True)
@@ -24,15 +26,20 @@ class Preset:
     max_chars: int = 18
     # 2 breaks a cue longer than half of max_chars into two balanced lines.
     max_lines: int = 1
+    # ASS only: "pop" briefly scales the active word up and back down.
+    animation: str = "none"
 
     def __post_init__(self) -> None:
         if self.max_lines not in (1, 2):
             raise ValueError(f"max_lines must be 1 or 2, got {self.max_lines!r}")
+        if self.animation not in ANIMATIONS:
+            known = ", ".join(ANIMATIONS)
+            raise ValueError(f"animation must be one of {known}, got {self.animation!r}")
 
 
 PRESETS: Dict[str, Preset] = {
     # Big, centred, one-to-three words at a time: TikTok / Reels / Shorts.
-    "shorts": Preset(name="shorts"),
+    "shorts": Preset(name="shorts", animation="pop"),
     # Same idea but sits in the lower third so it does not cover faces.
     "reels-lower": Preset(name="reels-lower", alignment=2, margin_v=420),
     # Classic widescreen subtitles: smaller, sentence case, two lines.

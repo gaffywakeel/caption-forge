@@ -4,7 +4,7 @@ Turn word timestamps into **styled, word-by-word captions** for Shorts, Reels an
 no dependencies beyond Python 3.9+.
 
 - Reads word timings from **Whisper / faster-whisper**, the **OpenAI API**, **WhisperX**, **ElevenLabs Scribe**, **Deepgram**, **AssemblyAI**, or a plain JSON list
-- Writes **SRT**, **WebVTT**, or **ASS** with the spoken word highlighted, karaoke style, or
+- Writes **SRT**, **WebVTT**, or **ASS** with the spoken word highlighted (and, in `shorts`, popping), karaoke style, or
   **JSON** for web players (Remotion, React, plain JS) that animate captions themselves
 - Groups words into short punchy cues: max words, max characters, silence and sentence breaks,
   without leaving a lone word at the end of a sentence (3 + 1 becomes 2 + 2)
@@ -63,6 +63,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `--offset SECONDS` | Shift every caption by this many seconds, for example `-1.5` when the video was trimmed. Times stop at 0, and words that would end before 0 are dropped |
 | `--font`, `--font-size`, `--highlight-color` | Style overrides for ASS output (colour is RGB hex) |
 | `--no-highlight` | One static event per cue instead of per-word highlighting |
+| `--animate pop\|none` | `pop` briefly scales the spoken word to 115% and back (about 160 ms) in ASS output; `shorts` pops by default, `--animate none` turns it off. `--no-highlight` turns it off too |
 | `--case upper\|keep` | Force upper case, or keep the original casing |
 
 ## Input formats

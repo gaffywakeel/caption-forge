@@ -523,6 +523,73 @@ class WriterTests(unittest.TestCase):
         self.assertEqual(json.loads(to_json([])), [])
 
 
+class PopAnimationTests(unittest.TestCase):
+    def setUp(self):
+        self.cues = group_words(
+            words(("hi", 0, 0.5), ("there", 0.5, 0.55), ("friend", 0.55, 1.0)),
+            max_words=3,
+        )
+
+    def dialogues(self, preset, **kwargs):
+        out = to_ass(self.cues, preset, **kwargs)
+        return [l for l in out.splitlines() if l.startswith("Dialogue:")]
+
+    def test_shorts_pops_the_active_word(self):
+        self.assertEqual(get_preset("shorts").animation, "pop")
+        first = self.dialogues(get_preset("shorts"))[0]
+        self.assertTrue(
+            first.endswith(
+                "{\\t(0,80,\\fscx115\\fscy115)\\t(80,160,\\fscx100\\fscy100)}"
+                "{\\c&H0000E0FF}HI{\\r} THERE FRIEND"
+            ),
+            first,
+        )
+
+    def test_short_word_squeezes_the_pop_into_its_event(self):
+        second = self.dialogues(get_preset("shorts"))[1]
+        self.assertIn("\\t(0,25,\\fscx115\\fscy115)\\t(25,50,\\fscx100\\fscy100)", second)
+
+    def test_only_the_active_word_is_scaled(self):
+        for line in self.dialogues(get_preset("shorts")):
+            self.assertEqual(line.count("\\fscx115"), 1)
+            self.assertEqual(line.count("{\\r}"), 1)
+
+    def test_other_presets_do_not_pop(self):
+        for name in ("reels-lower", "youtube"):
+            self.assertEqual(get_preset(name).animation, "none")
+        out = to_ass(self.cues, get_preset("reels-lower"))
+        self.assertNotIn("\\fscx", out)
+        self.assertIn("{\\c&H0000E0FF}HI{\\r} THERE", out)
+
+    def test_pop_without_a_highlight_colour_still_animates_each_word(self):
+        # youtube highlights in the text colour, so normally it writes one event per cue.
+        lines = self.dialogues(get_preset("youtube", animation="pop"))
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].endswith("\\fscx100\\fscy100)}hi{\\r} there friend"), lines[0])
+        self.assertNotIn("\\c&H", lines[0])
+
+    def test_no_highlight_turns_the_pop_off(self):
+        lines = self.dialogues(get_preset("shorts"), highlight=False)
+        self.assertEqual(len(lines), 1)
+        self.assertNotIn("\\t(", lines[0])
+
+    def test_animation_is_validated(self):
+        with self.assertRaises(ValueError):
+            get_preset("shorts", animation="bounce")
+
+    def test_cli_animate_option(self):
+        src = str(FIXTURES / "whisper.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.ass"
+            self.assertEqual(main(["convert", src, "-o", str(dest)]), 0)
+            self.assertIn("\\fscx115", dest.read_text())
+            self.assertEqual(main(["convert", src, "-o", str(dest), "--animate", "none"]), 0)
+            self.assertNotIn("\\fscx", dest.read_text())
+            args = ["convert", src, "-o", str(dest), "--preset", "reels-lower", "--animate", "pop"]
+            self.assertEqual(main(args), 0)
+            self.assertIn("\\fscx115", dest.read_text())
+
+
 class CliTests(unittest.TestCase):
     def run_cli(self, *argv):
         out, err = io.StringIO(), io.StringIO()

@@ -9,7 +9,7 @@ from typing import List, Optional
 from . import __version__
 from .align import estimate_words, shift_words
 from .grouping import group_words
-from .presets import PRESETS, get_preset
+from .presets import ANIMATIONS, PRESETS, get_preset
 from .readers import InputFormatError, parse_text, read_words
 from .writers import WRITERS
 
@@ -52,6 +52,11 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--font-size", type=int, help="override the preset font size (ASS)")
     p.add_argument("--highlight-color", help="RGB hex for the active word (ASS)")
     p.add_argument("--no-highlight", action="store_true", help="disable word highlighting (ASS)")
+    p.add_argument(
+        "--animate",
+        choices=list(ANIMATIONS),
+        help="animate the active word: 'pop' scales it up and back (ASS, preset default)",
+    )
     p.add_argument(
         "--case", choices=["upper", "keep"], help="force upper case or keep original text"
     )
@@ -106,6 +111,7 @@ def _render(words, args: argparse.Namespace) -> str:
         max_words=args.max_words,
         max_chars=args.max_chars,
         max_lines=args.max_lines,
+        animation=args.animate,
     )
     cues = group_words(
         words,
