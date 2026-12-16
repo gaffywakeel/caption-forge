@@ -23,13 +23,13 @@ def _ass_clock(seconds: float) -> str:
     return f"{hours:d}:{minutes:02d}:{secs:02d}.{cs:02d}"
 
 
-def _ass_color(rgb_hex: str) -> str:
-    """ASS colours are &HAABBGGRR; convert from RGB hex."""
+def _ass_color(rgb_hex: str, alpha: int = 0) -> str:
+    """ASS colours are &HAABBGGRR; convert from RGB hex. ``alpha`` 0 is opaque, 255 clear."""
     rgb_hex = rgb_hex.lstrip("#").upper()
     if len(rgb_hex) != 6:
         raise ValueError(f"colour must be 6 hex digits, got {rgb_hex!r}")
     r, g, b = rgb_hex[0:2], rgb_hex[2:4], rgb_hex[4:6]
-    return f"&H00{b}{g}{r}"
+    return f"&H{alpha:02X}{b}{g}{r}"
 
 
 # Pop animation: the active word grows to POP_SCALE % and settles back to 100 %.
@@ -99,6 +99,13 @@ def to_vtt(cues: Sequence[Cue], preset: Preset = None) -> str:
 def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -> str:
     """ASS with optional active-word highlighting (one event per spoken word)."""
     p = preset or get_preset("shorts")
+    if p.box:
+        # BorderStyle 3 fills a box in OutlineColour, padded by the outline width.
+        border_style = 3
+        outline = _ass_color(p.box_color, round(255 * (100 - p.box_opacity) / 100))
+    else:
+        border_style = 1
+        outline = _ass_color(p.outline_color)
     header = [
         "[Script Info]",
         "ScriptType: v4.00+",
@@ -112,12 +119,13 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         "Style: Default,{font},{size},{primary},{primary},{outline},&H80000000,{bold},0,0,0,"
-        "100,100,0,0,1,{ow},{sh},{align},60,60,{mv},1".format(
+        "100,100,0,0,{border},{ow},{sh},{align},60,60,{mv},1".format(
             font=p.font,
             size=p.font_size,
             primary=_ass_color(p.primary_color),
-            outline=_ass_color(p.outline_color),
+            outline=outline,
             bold=-1 if p.bold else 0,
+            border=border_style,
             ow=p.outline,
             sh=p.shadow,
             align=p.alignment,

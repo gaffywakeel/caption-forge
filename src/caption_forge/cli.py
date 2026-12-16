@@ -58,6 +58,18 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
         help="animate the active word: 'pop' scales it up and back (ASS, preset default)",
     )
     p.add_argument(
+        "--box",
+        action=argparse.BooleanOptionalAction,
+        help="draw a semi-transparent box behind the text instead of an outline (ASS)",
+    )
+    p.add_argument("--box-color", help="RGB hex for the --box background (default 000000)")
+    p.add_argument(
+        "--box-opacity",
+        type=int,
+        metavar="PERCENT",
+        help="--box opacity from 0 (clear) to 100 (solid), default 60",
+    )
+    p.add_argument(
         "--case", choices=["upper", "keep"], help="force upper case or keep original text"
     )
 
@@ -112,6 +124,9 @@ def _render(words, args: argparse.Namespace) -> str:
         max_chars=args.max_chars,
         max_lines=args.max_lines,
         animation=args.animate,
+        box=args.box,
+        box_color=args.box_color,
+        box_opacity=args.box_opacity,
     )
     cues = group_words(
         words,

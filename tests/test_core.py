@@ -590,6 +590,67 @@ class PopAnimationTests(unittest.TestCase):
             self.assertIn("\\fscx115", dest.read_text())
 
 
+class BoxStyleTests(unittest.TestCase):
+    def setUp(self):
+        self.cues = group_words(words(("hi", 0, 0.5), ("there", 0.5, 1.0)), max_words=3)
+
+    def style(self, preset):
+        out = to_ass(self.cues, preset)
+        return next(l for l in out.splitlines() if l.startswith("Style: ")).split(",")
+
+    def test_presets_keep_the_outline_by_default(self):
+        for name in ("shorts", "reels-lower", "youtube"):
+            preset = get_preset(name)
+            self.assertFalse(preset.box)
+            fields = self.style(preset)
+            self.assertEqual(fields[15], "1")  # BorderStyle
+            self.assertEqual(fields[5], "&H00000000")  # OutlineColour: opaque black
+
+    def test_box_uses_border_style_3_with_a_translucent_colour(self):
+        fields = self.style(get_preset("shorts", box=True))
+        self.assertEqual(fields[15], "3")
+        # 60 % opacity -> alpha 0x66 (102 of 255 transparent).
+        self.assertEqual(fields[5], "&H66000000")
+        self.assertEqual(fields[16], "6")  # the outline width pads the box
+
+    def test_box_colour_and_opacity(self):
+        fields = self.style(get_preset("shorts", box=True, box_color="#1E90FF", box_opacity=100))
+        self.assertEqual(fields[5], "&H00FF901E")
+        fields = self.style(get_preset("shorts", box=True, box_opacity=0))
+        self.assertEqual(fields[5], "&HFF000000")
+
+    def test_box_keeps_the_highlight_events(self):
+        out = to_ass(self.cues, get_preset("reels-lower", box=True))
+        self.assertIn("{\\c&H0000E0FF}HI{\\r} THERE", out)
+
+    def test_box_opacity_is_validated(self):
+        for bad in (-1, 101):
+            with self.assertRaises(ValueError):
+                get_preset("shorts", box=True, box_opacity=bad)
+
+    def test_bad_box_colour_is_an_error(self):
+        with self.assertRaises(ValueError):
+            to_ass(self.cues, get_preset("shorts", box=True, box_color="black"))
+
+    def test_cli_box_options(self):
+        src = str(FIXTURES / "whisper.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.ass"
+            args = ["convert", src, "-o", str(dest), "--box"]
+            self.assertEqual(main(args), 0)
+            self.assertIn(",&H66000000,&H80000000,-1,0,0,0,100,100,0,0,3,", dest.read_text())
+            args += ["--box-color", "FFFFFF", "--box-opacity", "80"]
+            self.assertEqual(main(args), 0)
+            self.assertIn(",&H33FFFFFF,", dest.read_text())
+            self.assertEqual(main(["convert", src, "-o", str(dest), "--no-box"]), 0)
+            self.assertIn(",0,0,1,", dest.read_text())
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = main(["convert", src, "-o", str(dest), "--box", "--box-opacity", "150"])
+            self.assertEqual(code, 2)
+            self.assertIn("box_opacity", err.getvalue())
+
+
 class CliTests(unittest.TestCase):
     def run_cli(self, *argv):
         out, err = io.StringIO(), io.StringIO()

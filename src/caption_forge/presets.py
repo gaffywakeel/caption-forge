@@ -28,6 +28,11 @@ class Preset:
     max_lines: int = 1
     # ASS only: "pop" briefly scales the active word up and back down.
     animation: str = "none"
+    # ASS only: draw an opaque box behind the text (BorderStyle=3) instead of an
+    # outline, for captions over busy footage. ``outline`` becomes the box padding.
+    box: bool = False
+    box_color: str = "000000"  # RGB hex
+    box_opacity: int = 60  # percent: 0 is invisible, 100 is solid
 
     def __post_init__(self) -> None:
         if self.max_lines not in (1, 2):
@@ -35,6 +40,8 @@ class Preset:
         if self.animation not in ANIMATIONS:
             known = ", ".join(ANIMATIONS)
             raise ValueError(f"animation must be one of {known}, got {self.animation!r}")
+        if not 0 <= self.box_opacity <= 100:
+            raise ValueError(f"box_opacity must be 0 to 100, got {self.box_opacity!r}")
 
 
 PRESETS: Dict[str, Preset] = {
