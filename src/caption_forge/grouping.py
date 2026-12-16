@@ -6,6 +6,10 @@ from .models import Cue, Word
 
 SENTENCE_END = (".", "!", "?", "…")
 
+# Punctuation that can be dropped from the edges of a displayed word.
+# Symbols that carry meaning, such as "$" in "$5", are left alone.
+_EDGE_PUNCTUATION = ".,!?;:…¿¡\"'“”‘’«»()[]{}<>-—–/\\*_·•"
+
 
 def group_words(
     words: Sequence[Word],
@@ -65,6 +69,60 @@ def group_words(
     if min_duration > 0:
         cues = _apply_min_duration(cues, min_duration, max_words, max_chars, max_gap)
     return cues
+
+
+def strip_punctuation(cues: Sequence[Cue]) -> List[Cue]:
+    """Return cues with punctuation stripped from the edges of each word.
+
+    Call this after :func:`group_words`, so grouping still breaks cues at
+    sentence ends even though the full stop is not displayed. Punctuation
+    inside a word, such as the apostrophe in "don't" or the decimal point
+    in "3.5", is kept, as are a leading minus sign and a leading apostrophe.
+    A word that is nothing but punctuation is dropped and its time goes to
+    the word before it, so the cue keeps its start and end. A cue left with
+    no words is dropped.
+    """
+    stripped: List[Cue] = []
+    for cue in cues:
+        kept: List[Word] = []
+        pending_start = None
+        for word in cue.words:
+            text = _strip_word_edges(word.text)
+            if text:
+                start = pending_start if pending_start is not None else word.start
+                pending_start = None
+                kept.append(Word(text, start, word.end))
+            elif kept:
+                # Give the dropped word's time to the word before it, so the
+                # cue keeps its original end.
+                last = kept[-1]
+                kept[-1] = Word(last.text, last.start, max(last.end, word.end))
+            elif pending_start is None:
+                pending_start = word.start
+        if kept:
+            stripped.append(Cue(kept))
+    return stripped
+
+
+def _strip_word_edges(text: str) -> str:
+    """Strip edge punctuation, keeping a leading minus or apostrophe.
+
+    A leading "-" before a digit is a minus sign, as in "-5", and a leading
+    apostrophe is part of words like "'90s" or "'n'", so both stay. Trailing
+    punctuation always goes.
+    """
+    start = 0
+    while start < len(text) and text[start] in _EDGE_PUNCTUATION:
+        char = text[start]
+        if char in "'’":
+            break
+        if char == "-" and start + 1 < len(text) and text[start + 1].isdigit():
+            break
+        start += 1
+    end = len(text)
+    while end > start and text[end - 1] in _EDGE_PUNCTUATION:
+        end -= 1
+    return text[start:end]
 
 
 def _rebalance_orphans(

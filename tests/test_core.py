@@ -7,6 +7,7 @@ from unittest import mock
 from pathlib import Path
 
 from caption_forge import (
+    Cue,
     Word,
     estimate_words,
     get_preset,
@@ -14,6 +15,7 @@ from caption_forge import (
     parse_subtitles,
     parse_words,
     shift_words,
+    strip_punctuation,
     to_ass,
     to_json,
     to_srt,
@@ -188,6 +190,54 @@ class GroupingTests(unittest.TestCase):
     def test_cue_times(self):
         cue = group_words(words(("a", 0.2, 0.5), ("b", 0.6, 0.9)), max_words=5)[0]
         self.assertEqual((cue.start, cue.end), (0.2, 0.9))
+
+
+class StripPunctuationTests(unittest.TestCase):
+    def test_strips_edges_but_keeps_inner_punctuation(self):
+        cues = group_words(
+            words(('"Hello,', 0, 0.4), ("don't", 0.4, 0.8), ("3.5.", 0.8, 1.2)),
+            max_words=5,
+            max_chars=100,
+        )
+        self.assertEqual([c.text for c in strip_punctuation(cues)], ["Hello don't 3.5"])
+
+    def test_cue_still_breaks_at_a_full_stop(self):
+        ws = words(
+            ("Stop.", 0, 0.4), ("Then", 0.4, 0.8), ("go,", 0.8, 1.2), ("now.", 1.2, 1.6)
+        )
+        cues = strip_punctuation(group_words(ws, max_words=10, max_chars=100))
+        self.assertEqual([c.text for c in cues], ["Stop", "Then go now"])
+
+    def test_punctuation_only_words_and_cues_are_dropped(self):
+        cues = [
+            Cue(words(("Hello", 0, 0.4), ("—", 0.4, 0.6), ("world!", 0.6, 1.0))),
+            Cue(words(("...", 1.0, 1.4))),
+        ]
+        stripped = strip_punctuation(cues)
+        self.assertEqual([c.text for c in stripped], ["Hello world"])
+        self.assertEqual((stripped[0].start, stripped[0].end), (0, 1.0))
+
+    def test_leading_minus_and_apostrophe_are_kept(self):
+        cues = group_words(
+            words(("-5°C", 0, 0.4), ("in", 0.4, 0.8), ("the", 0.8, 1.2), ("'90s.", 1.2, 1.6)),
+            max_words=5,
+            max_chars=100,
+        )
+        self.assertEqual([c.text for c in strip_punctuation(cues)], ["-5°C in the '90s"])
+
+    def test_leading_apostrophe_word_is_kept(self):
+        cues = group_words(
+            words(("rock", 0, 0.4), ("'n'", 0.4, 0.8), ("roll.", 0.8, 1.2)),
+            max_words=5,
+            max_chars=100,
+        )
+        self.assertEqual([c.text for c in strip_punctuation(cues)], ["rock 'n roll"])
+
+    def test_dropped_word_time_goes_to_previous_word(self):
+        cues = [Cue(words(("Hello", 0, 0.4), ("—", 0.4, 1.5)))]
+        stripped = strip_punctuation(cues)
+        self.assertEqual([c.text for c in stripped], ["Hello"])
+        self.assertEqual((stripped[0].start, stripped[0].end), (0, 1.5))
 
 
 class OrphanTests(unittest.TestCase):
@@ -804,6 +854,37 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertGreater(two.count("\n"), one.count("\n"))
         self.assertEqual(two.replace("\n", " ").split(), one.replace("\n", " ").split())
+
+    def test_strip_punctuation_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "words.json"
+            path.write_text(
+                json.dumps(
+                    [
+                        {"word": "Hello,", "start": 0.0, "end": 0.4},
+                        {"word": "world.", "start": 0.4, "end": 0.8},
+                        {"word": "Again!", "start": 0.8, "end": 1.2},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            code, out, _ = self.run_cli(
+                "convert", str(path), "-f", "srt", "--case", "keep", "--strip-punctuation"
+            )
+            self.assertEqual(code, 0)
+            # The full stop still breaks the cue, it just is not shown.
+            self.assertIn("Hello world\n", out)
+            self.assertIn("Again\n", out)
+            self.assertNotIn("world.", out)
+            code, out, _ = self.run_cli(
+                "convert", str(path), "-f", "ass", "--strip-punctuation"
+            )
+            self.assertEqual(code, 0)
+            dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+            self.assertEqual(len(dialogues), 3)  # one highlight event per word
+            self.assertIn("{\\c&H0000E0FF}HELLO{\\r} WORLD", dialogues[0])
+            self.assertNotIn("WORLD.", out)
+            self.assertNotIn("AGAIN!", out)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:

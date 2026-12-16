@@ -66,6 +66,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `--animate pop\|none` | `pop` briefly scales the spoken word to 115% and back (about 160 ms) in ASS output; `shorts` pops by default, `--animate none` turns it off. `--no-highlight` turns it off too |
 | `--box`, `--box-color`, `--box-opacity PERCENT` | Draw a box behind the text instead of an outline (ASS `BorderStyle=3`), for captions over busy footage. The colour is RGB hex (default `000000`), the opacity runs from 0 (clear) to 100 (solid, default 60), and the preset's outline width becomes the box padding. Preset fields: `box`, `box_color`, `box_opacity` |
 | `--case upper\|keep` | Force upper case, or keep the original casing |
+| `--strip-punctuation` | Strip leading and trailing punctuation from each displayed word, after grouping, so cues still break at sentence ends but commas and full stops are not shown |
 
 ## Input formats
 

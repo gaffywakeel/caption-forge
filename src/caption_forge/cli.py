@@ -8,7 +8,7 @@ from typing import List, Optional
 
 from . import __version__
 from .align import estimate_words, shift_words
-from .grouping import group_words
+from .grouping import group_words, strip_punctuation
 from .presets import ANIMATIONS, PRESETS, get_preset
 from .readers import InputFormatError, parse_text, read_words
 from .writers import WRITERS
@@ -71,6 +71,11 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument(
         "--case", choices=["upper", "keep"], help="force upper case or keep original text"
+    )
+    p.add_argument(
+        "--strip-punctuation",
+        action="store_true",
+        help="strip leading and trailing punctuation from displayed words",
     )
 
 
@@ -135,6 +140,9 @@ def _render(words, args: argparse.Namespace) -> str:
         max_gap=args.max_gap,
         min_duration=args.min_duration,
     )
+    if args.strip_punctuation:
+        # After grouping, so sentence ends still break cues.
+        cues = strip_punctuation(cues)
     fmt = _resolve_format(args)
     if fmt == "ass":
         return WRITERS[fmt](cues, preset, highlight=not args.no_highlight)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--strip-punctuation` strips leading and trailing punctuation from displayed words after grouping, so cues still break at sentence ends (#16)
 - ASS: `--box` (preset field `box`) draws a semi-transparent background box behind the text with `BorderStyle=3`; `--box-color` and `--box-opacity` set its colour and opacity (default black at 60%) (#14)
 - ASS: `--animate pop` (preset field `animation`) scales the active word to 115% and back; the `shorts` preset pops by default, `--animate none` turns it off (#13)
 - `-f json` (or `-o captions.json`) writes cues with per-word timings, `[{start, end, text, words: [{text, start, end}]}]`, for web players; `to_json()` in the API (#12)
