@@ -1,8 +1,9 @@
 """Serialise cues to SRT, WebVTT, Advanced SubStation Alpha (ASS) and JSON."""
 
 import json
-from typing import Callable, Dict, List, Sequence
+from typing import Callable, Dict, FrozenSet, Iterable, List, Sequence
 
+from .grouping import _strip_word_edges
 from .models import Cue
 from .presets import Preset, get_preset
 
@@ -47,6 +48,15 @@ def _pop_tags(duration_ms: int) -> str:
         f"{{\\t(0,{half},\\fscx{POP_SCALE}\\fscy{POP_SCALE})"
         f"\\t({half},{total},\\fscx100\\fscy100)}}"
     )
+
+
+def _emphasis_key(text: str) -> str:
+    """Compare words ignoring case and edge punctuation: "Free!" matches "free"."""
+    return _strip_word_edges(text).casefold()
+
+
+def _emphasis_keys(words: Iterable[str]) -> FrozenSet[str]:
+    return frozenset(k for k in (_emphasis_key(w) for w in words) if k)
 
 
 def _ass_escape(text: str) -> str:
@@ -136,41 +146,46 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
 
-    def fmt(text: str) -> str:
-        return _ass_escape(text.upper() if p.uppercase else text)
-
     def join(parts: List[str], lines: List[List[int]]) -> str:
         return "\\N".join(" ".join(parts[i] for i in line) for line in lines)
 
     hl = _ass_color(p.highlight_color)
     recolour = p.highlight_color.upper() != p.primary_color.upper()
     pop = p.animation == "pop"
+    emphasis = _emphasis_keys(p.emphasis_words)
+    em = _ass_color(p.emphasis_color) if emphasis else ""
     events: List[str] = []
     for cue in cues:
-        texts = [fmt(w.text) for w in cue.words]
-        lines = split_lines(
-            [w.text.upper() if p.uppercase else w.text for w in cue.words],
-            p.max_lines,
-            p.max_chars,
-        )
+        marked = [_emphasis_key(w.text) in emphasis for w in cue.words]
+        # Emphasised words are always upper case, whatever the preset's casing.
+        shown = [
+            w.text.upper() if p.uppercase or marked[i] else w.text
+            for i, w in enumerate(cue.words)
+        ]
+        texts = [_ass_escape(t) for t in shown]
+        # Resting look of each word: emphasised words carry their colour all the time.
+        resting = [f"{{\\c{em}}}{t}{{\\r}}" if marked[i] else t for i, t in enumerate(texts)]
+        lines = split_lines(shown, p.max_lines, p.max_chars)
         if not highlight or not (recolour or pop):
             events.append(
                 f"Dialogue: 0,{_ass_clock(cue.start)},{_ass_clock(cue.end)},Default,,0,0,0,,"
-                + join(texts, lines)
+                + join(resting, lines)
             )
             continue
         for i, word in enumerate(cue.words):
             # Hold each frame until the next word starts so the cue never flickers off.
             end = cue.words[i + 1].start if i + 1 < len(cue.words) else cue.end
             active = texts[i]
-            if recolour:
-                active = f"{{\\c{hl}}}{active}"
+            # The spoken word takes the highlight colour, even when it is emphasised.
+            colour = hl if recolour else (em if marked[i] else "")
+            if colour:
+                active = f"{{\\c{colour}}}{active}"
             if pop:
                 # \t times count from the event start, which is this word's start.
                 active = _pop_tags(int(round((end - word.start) * 1000))) + active
             if active != texts[i]:
                 active += "{\\r}"
-            parts = [active if j == i else t for j, t in enumerate(texts)]
+            parts = [active if j == i else t for j, t in enumerate(resting)]
             events.append(
                 f"Dialogue: 0,{_ass_clock(word.start)},{_ass_clock(end)},Default,,0,0,0,,"
                 + join(parts, lines)

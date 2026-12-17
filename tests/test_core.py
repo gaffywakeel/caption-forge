@@ -701,6 +701,86 @@ class BoxStyleTests(unittest.TestCase):
             self.assertIn("box_opacity", err.getvalue())
 
 
+class EmphasisTests(unittest.TestCase):
+    RED = "{\\c&H00303BFF}"
+    YELLOW = "{\\c&H0000E0FF}"
+
+    def setUp(self):
+        self.cues = group_words(
+            words(("Get", 0, 0.3), ("it", 0.3, 0.5), ("FREE!", 0.5, 1.0)), max_words=3
+        )
+
+    def events(self, preset, **kwargs):
+        out = to_ass(self.cues, preset, **kwargs)
+        return [l.split(",", 9)[9] for l in out.splitlines() if l.startswith("Dialogue:")]
+
+    def test_matching_ignores_case_and_punctuation(self):
+        preset = get_preset("reels-lower", emphasis_words=["free"])
+        texts = self.events(preset)
+        self.assertEqual(texts[0], self.YELLOW + "GET{\\r} IT " + self.RED + "FREE!{\\r}")
+        # The spoken word takes the highlight colour, even when it is emphasised.
+        self.assertEqual(texts[2], "GET IT " + self.YELLOW + "FREE!{\\r}")
+
+    def test_emphasised_words_stay_upper_case_in_sentence_case_presets(self):
+        preset = get_preset("youtube", emphasis_words=["get"], emphasis_color="00FF00")
+        self.assertEqual(self.events(preset), ["{\\c&H0000FF00}GET{\\r} it FREE!"])
+
+    def test_no_highlight_keeps_the_emphasis(self):
+        preset = get_preset("shorts", emphasis_words=["it"])
+        self.assertEqual(
+            self.events(preset, highlight=False), ["GET " + self.RED + "IT{\\r} FREE!"]
+        )
+
+    def test_pop_without_highlight_colour_keeps_the_emphasis_on_the_active_word(self):
+        preset = get_preset("youtube", animation="pop", emphasis_words=["it"])
+        active = self.events(preset)[1]
+        self.assertIn(")}" + self.RED + "IT{\\r}", active)
+
+    def test_no_emphasis_words_leaves_output_unchanged(self):
+        self.assertEqual(
+            to_ass(self.cues, get_preset("shorts")),
+            to_ass(self.cues, get_preset("shorts", emphasis_words=[" ", ""])),
+        )
+
+    def test_emphasis_only_affects_ass(self):
+        preset = get_preset("youtube", emphasis_words=["get"])
+        self.assertIn("Get it FREE!", to_srt(self.cues, preset))
+
+    def test_preset_stores_a_tuple_and_rejects_a_string(self):
+        self.assertEqual(get_preset("shorts", emphasis_words=["a", " b "]).emphasis_words,
+                         ("a", "b"))
+        with self.assertRaises(ValueError):
+            get_preset("shorts", emphasis_words="free")
+
+    def test_bad_emphasis_colour_is_an_error(self):
+        with self.assertRaises(ValueError):
+            to_ass(self.cues, get_preset("shorts", emphasis_words=["it"], emphasis_color="red"))
+
+    def test_cli_emphasize_options(self):
+        src = str(FIXTURES / "whisper.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out.ass"
+            args = ["convert", src, "-o", str(dest), "--preset", "youtube"]
+            self.assertEqual(main(args + ["--emphasize", "pop,Time", "--emphasize", "welcome"]), 0)
+            out = dest.read_text()
+            self.assertIn(
+                "Captions that {\\c&H00303BFF}POP,{\\r}\\None word at a "
+                "{\\c&H00303BFF}TIME.{\\r}",
+                out,
+            )
+            self.assertIn("{\\c&H00303BFF}WELCOME{\\r} to", out)
+            file_args = ["--emphasize-file", str(FIXTURES / "emphasis.txt")]
+            self.assertEqual(main(args + file_args + ["--emphasis-color", "00FF00"]), 0)
+            out = dest.read_text()
+            self.assertIn("{\\c&H0000FF00}CAPTION-FORGE.{\\r}", out)
+            self.assertIn("{\\c&H0000FF00}POP,{\\r}", out)
+            self.assertNotIn("WORDS", out)  # the comment line is ignored
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = main(args + ["--emphasize-file", str(Path(tmp) / "missing.txt")])
+            self.assertEqual(code, 2)
+
+
 class CliTests(unittest.TestCase):
     def run_cli(self, *argv):
         out, err = io.StringIO(), io.StringIO()

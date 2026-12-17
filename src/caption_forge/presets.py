@@ -1,7 +1,7 @@
 """Named style presets for ASS output and default grouping."""
 
 from dataclasses import dataclass, replace
-from typing import Dict, Tuple
+from typing import Dict, Iterable, Tuple
 
 ANIMATIONS: Tuple[str, ...] = ("none", "pop")
 
@@ -33,8 +33,15 @@ class Preset:
     box: bool = False
     box_color: str = "000000"  # RGB hex
     box_opacity: int = 60  # percent: 0 is invisible, 100 is solid
+    # ASS only: words drawn in ``emphasis_color`` and upper case. Matching ignores
+    # case and edge punctuation, so "free" matches "Free!".
+    emphasis_words: Tuple[str, ...] = ()
+    emphasis_color: str = "FF3B30"  # RGB hex
 
     def __post_init__(self) -> None:
+        # Accept any iterable (a list from the CLI or a JSON preset) but store a tuple
+        # so the frozen preset stays hashable.
+        object.__setattr__(self, "emphasis_words", _word_tuple(self.emphasis_words))
         if self.max_lines not in (1, 2):
             raise ValueError(f"max_lines must be 1 or 2, got {self.max_lines!r}")
         if self.animation not in ANIMATIONS:
@@ -42,6 +49,12 @@ class Preset:
             raise ValueError(f"animation must be one of {known}, got {self.animation!r}")
         if not 0 <= self.box_opacity <= 100:
             raise ValueError(f"box_opacity must be 0 to 100, got {self.box_opacity!r}")
+
+
+def _word_tuple(words: Iterable[str]) -> Tuple[str, ...]:
+    if isinstance(words, str):
+        raise ValueError("emphasis_words must be a list of words, not a string")
+    return tuple(w.strip() for w in words if w.strip())
 
 
 PRESETS: Dict[str, Preset] = {
