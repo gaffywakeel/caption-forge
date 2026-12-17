@@ -1,10 +1,12 @@
 """Group words into on-screen cues."""
 
-from typing import List, Sequence
+from typing import Iterable, List, Sequence
 
 from .models import Cue, Word
 
 SENTENCE_END = (".", "!", "?", "…")
+
+DEFAULT_FILLERS = ("um", "umm", "uh", "uhh", "uhm", "erm")
 
 # Punctuation that can be dropped from the edges of a displayed word.
 # Symbols that carry meaning, such as "$" in "$5", are left alone.
@@ -69,6 +71,30 @@ def group_words(
     if min_duration > 0:
         cues = _apply_min_duration(cues, min_duration, max_words, max_chars, max_gap)
     return cues
+
+
+def remove_fillers(
+    words: Sequence[Word], fillers: Iterable[str] = DEFAULT_FILLERS
+) -> List[Word]:
+    """Return ``words`` without filler words such as "um" and "uh".
+
+    Call this before :func:`group_words`. Matching ignores case and leading or
+    trailing punctuation, so "um" matches "Um,". The remaining words keep their
+    times: the word before a filler is not stretched over it. When a dropped
+    filler ended a sentence ("we won, um."), its end mark moves to the word
+    before it, so grouping still breaks the cue there.
+    """
+    keys = {_strip_word_edges(f).casefold() for f in fillers} - {""}
+    kept: List[Word] = []
+    for word in words:
+        if _strip_word_edges(word.text).casefold() not in keys:
+            kept.append(word)
+            continue
+        mark = next((c for c in reversed(word.text) if c in SENTENCE_END), "")
+        if mark and kept and not kept[-1].text.endswith(SENTENCE_END):
+            last = kept[-1]
+            kept[-1] = Word(last.text.rstrip(",;:") + mark, last.start, last.end)
+    return kept
 
 
 def strip_punctuation(cues: Sequence[Cue]) -> List[Cue]:

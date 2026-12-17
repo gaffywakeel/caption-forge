@@ -8,7 +8,7 @@ from typing import List, Optional
 
 from . import __version__
 from .align import estimate_words, shift_words
-from .grouping import group_words, strip_punctuation
+from .grouping import DEFAULT_FILLERS, group_words, remove_fillers, strip_punctuation
 from .presets import ANIMATIONS, PRESETS, get_preset
 from .readers import InputFormatError, parse_text, read_words
 from .writers import WRITERS
@@ -87,6 +87,17 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument(
         "--case", choices=["upper", "keep"], help="force upper case or keep original text"
+    )
+    p.add_argument(
+        "--remove-fillers",
+        action="store_true",
+        help=f"drop filler words before grouping ({', '.join(DEFAULT_FILLERS)})",
+    )
+    p.add_argument(
+        "--fillers",
+        metavar="WORDS",
+        help="comma-separated words to drop instead of the default list; "
+        "implies --remove-fillers",
     )
     p.add_argument(
         "--strip-punctuation",
@@ -214,6 +225,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         words = shift_words(words, args.offset)
         if not words:
             print("caption-forge: every word ends before 0 after --offset", file=sys.stderr)
+            return 1
+        if args.fillers is not None:
+            fillers = [f.strip() for f in args.fillers.split(",") if f.strip()]
+            if not fillers:
+                raise ValueError("--fillers needs at least one word")
+            words = remove_fillers(words, fillers)
+        elif args.remove_fillers:
+            words = remove_fillers(words)
+        if not words:
+            print("caption-forge: every word was removed as a filler", file=sys.stderr)
             return 1
         _emit(_render(words, args), args.output)
         return 0

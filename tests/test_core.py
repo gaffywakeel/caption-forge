@@ -15,6 +15,7 @@ from caption_forge import (
     parse_subtitles,
     parse_words,
     shift_words,
+    remove_fillers,
     strip_punctuation,
     to_ass,
     to_json,
@@ -238,6 +239,33 @@ class StripPunctuationTests(unittest.TestCase):
         stripped = strip_punctuation(cues)
         self.assertEqual([c.text for c in stripped], ["Hello"])
         self.assertEqual((stripped[0].start, stripped[0].end), (0, 1.5))
+
+
+class RemoveFillersTests(unittest.TestCase):
+    def setUp(self):
+        self.words = read_words(FIXTURES / "fillers.json")
+
+    def test_default_list_ignores_case_and_punctuation(self):
+        kept = remove_fillers(self.words)
+        self.assertEqual([w.text for w in kept], ["So", "we", "won.", "Umbrellas", "help"])
+
+    def test_remaining_times_are_unchanged(self):
+        kept = remove_fillers(self.words)
+        original = {(w.start, w.end) for w in self.words}
+        self.assertTrue(all((w.start, w.end) in original for w in kept))
+        self.assertEqual(kept[0].end, 0.3)  # not stretched over the "Um," that followed
+
+    def test_custom_list_replaces_the_default(self):
+        kept = remove_fillers(self.words, ["SO"])
+        self.assertEqual(kept, self.words[1:])
+
+    def test_existing_sentence_end_is_not_doubled(self):
+        words = [Word("Yes!", 0.0, 0.4), Word("uh.", 0.5, 0.7)]
+        self.assertEqual(remove_fillers(words), words[:1])
+
+    def test_leading_filler_with_end_mark(self):
+        words = [Word("Um.", 0.0, 0.4), Word("Yes", 0.5, 0.7)]
+        self.assertEqual(remove_fillers(words), words[1:])
 
 
 class OrphanTests(unittest.TestCase):
@@ -965,6 +993,34 @@ class CliTests(unittest.TestCase):
             self.assertIn("{\\c&H0000E0FF}HELLO{\\r} WORLD", dialogues[0])
             self.assertNotIn("WORLD.", out)
             self.assertNotIn("AGAIN!", out)
+
+    def test_remove_fillers_option(self):
+        args = ("convert", str(FIXTURES / "fillers.json"), "-f", "srt", "--case", "keep")
+        code, out, _ = self.run_cli(*args)
+        self.assertEqual(code, 0)
+        self.assertIn("Um,", out)
+        code, out, _ = self.run_cli(*args, "--remove-fillers")
+        self.assertEqual(code, 0)
+        self.assertNotIn("Um,", out)
+        self.assertNotIn("uh", out)
+        self.assertIn("won.\n", out)
+
+    def test_fillers_option_replaces_the_default_list(self):
+        args = ("convert", str(FIXTURES / "fillers.json"), "-f", "srt", "--case", "keep")
+        code, out, _ = self.run_cli(*args, "--fillers", "so")
+        self.assertEqual(code, 0)
+        self.assertNotIn("So", out)
+        self.assertIn("Um,", out)
+        code, _, err = self.run_cli(*args, "--fillers", " , ")
+        self.assertEqual(code, 2)
+        self.assertIn("--fillers needs at least one word", err)
+
+    def test_only_fillers_is_reported(self):
+        code, _, err = self.run_cli_stdin(
+            '[{"word": "um", "start": 0, "end": 1}]', "convert", "-", "--remove-fillers"
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("every word was removed as a filler", err)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:

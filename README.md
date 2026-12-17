@@ -67,6 +67,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `--box`, `--box-color`, `--box-opacity PERCENT` | Draw a box behind the text instead of an outline (ASS `BorderStyle=3`), for captions over busy footage. The colour is RGB hex (default `000000`), the opacity runs from 0 (clear) to 100 (solid, default 60), and the preset's outline width becomes the box padding. Preset fields: `box`, `box_color`, `box_opacity` |
 | `--emphasize WORDS`, `--emphasize-file PATH`, `--emphasis-color` | Draw keywords in a second colour (RGB hex, default `FF3B30`) and upper case in ASS output, for example `--emphasize money,free,secret`. Matching ignores case and leading or trailing punctuation, so `free` matches `Free!`. `--emphasize` can be repeated; the file lists words separated by commas, spaces or new lines, and lines starting with `#` are ignored. The spoken word still takes the highlight colour. Preset fields: `emphasis_words`, `emphasis_color` |
 | `--case upper\|keep` | Force upper case, or keep the original casing |
+| `--remove-fillers`, `--fillers WORDS` | Drop filler words before grouping (default `um`, `umm`, `uh`, `uhh`, `uhm`, `erm`); `--fillers like,basically` uses your list instead. Matching ignores case and leading or trailing punctuation. The word before a filler keeps its end time, and a filler's full stop moves to the word before it |
 | `--strip-punctuation` | Strip leading and trailing punctuation from each displayed word, after grouping, so cues still break at sentence ends but commas and full stops are not shown |
 
 ## Input formats
