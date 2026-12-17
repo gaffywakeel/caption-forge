@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ASS: `--emphasize money,free` and `--emphasize-file words.txt` draw matching words (case and edge punctuation ignored) in `--emphasis-color` (default `FF3B30`) and upper case; preset fields `emphasis_words` and `emphasis_color` (#15)
 - `--strip-punctuation` strips leading and trailing punctuation from displayed words after grouping, so cues still break at sentence ends (#16)
 - ASS: `--box` (preset field `box`) draws a semi-transparent background box behind the text with `BorderStyle=3`; `--box-color` and `--box-opacity` set its colour and opacity (default black at 60%) (#14)
 - ASS: `--animate pop` (preset field `animation`) scales the active word to 115% and back; the `shorts` preset pops by default, `--animate none` turns it off (#13)

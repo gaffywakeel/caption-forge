@@ -70,6 +70,22 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
         help="--box opacity from 0 (clear) to 100 (solid), default 60",
     )
     p.add_argument(
+        "--emphasize",
+        action="append",
+        metavar="WORDS",
+        help="comma-separated words to draw in --emphasis-color and upper case (ASS); "
+        "repeatable",
+    )
+    p.add_argument(
+        "--emphasize-file",
+        metavar="PATH",
+        help="file of words to emphasise, separated by commas, spaces or new lines; "
+        "lines starting with # are ignored",
+    )
+    p.add_argument(
+        "--emphasis-color", help="RGB hex for emphasised words (ASS, default FF3B30)"
+    )
+    p.add_argument(
         "--case", choices=["upper", "keep"], help="force upper case or keep original text"
     )
     p.add_argument(
@@ -117,6 +133,21 @@ def _resolve_format(args: argparse.Namespace) -> str:
     return "srt"
 
 
+def _emphasis_words(args: argparse.Namespace) -> Optional[List[str]]:
+    """Words from ``--emphasize`` and ``--emphasize-file``, or None to keep the preset's."""
+    if args.emphasize is None and args.emphasize_file is None:
+        return None
+    found: List[str] = []
+    for value in args.emphasize or []:
+        found += value.split(",")
+    if args.emphasize_file:
+        text = Path(args.emphasize_file).read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if not line.lstrip().startswith("#"):
+                found += line.replace(",", " ").split()
+    return found
+
+
 def _render(words, args: argparse.Namespace) -> str:
     uppercase = None if args.case is None else args.case == "upper"
     preset = get_preset(
@@ -132,6 +163,8 @@ def _render(words, args: argparse.Namespace) -> str:
         box=args.box,
         box_color=args.box_color,
         box_opacity=args.box_opacity,
+        emphasis_words=_emphasis_words(args),
+        emphasis_color=args.emphasis_color,
     )
     cues = group_words(
         words,
