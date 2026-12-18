@@ -1,6 +1,7 @@
 """Group words into on-screen cues."""
 
-from typing import Iterable, List, Sequence
+import re
+from typing import Iterable, List, Sequence, Set
 
 from .models import Cue, Word
 
@@ -11,6 +12,18 @@ DEFAULT_FILLERS = ("um", "umm", "uh", "uhh", "uhm", "erm")
 # Punctuation that can be dropped from the edges of a displayed word.
 # Symbols that carry meaning, such as "$" in "$5", are left alone.
 _EDGE_PUNCTUATION = ".,!?;:…¿¡\"'“”‘’«»()[]{}<>-—–/\\*_·•"
+
+DEFAULT_PROFANITY = (
+    "asshole", "assholes", "bastard", "bastards", "bitch", "bitches", "bitching",
+    "bullshit", "cunt", "cunts", "fuck", "fucked", "fucker", "fuckers", "fuckin",
+    "fucking", "fucks", "motherfucker", "motherfuckers", "motherfucking", "shit",
+    "shits", "shitting", "shitty",
+)
+
+# A word inside a token: a run without punctuation or spaces, which may hold
+# apostrophes and hyphens between such runs, as in "y'all" or "half-arsed".
+_RUN = rf"[^\s{re.escape(_EDGE_PUNCTUATION)}]+"
+_WORD_IN_TOKEN = re.compile(rf"{_RUN}(?:['’\-]{_RUN})*")
 
 
 def group_words(
@@ -128,6 +141,46 @@ def strip_punctuation(cues: Sequence[Cue]) -> List[Cue]:
         if kept:
             stripped.append(Cue(kept))
     return stripped
+
+
+def mask_profanity(
+    cues: Sequence[Cue], words: Iterable[str] = DEFAULT_PROFANITY
+) -> List[Cue]:
+    """Return cues with the middle letters of profane words replaced by ``*``.
+
+    The first and last letters stay ("shit" becomes "s**t"); a two-letter word
+    keeps only its first. Matching ignores case and surrounding punctuation and
+    is on whole words, so "shit" does not match "Shitake". The parts of a
+    hyphenated word and the stem of a possessive ("shit's") are matched too.
+    Text length and timings do not change.
+    """
+    keys = {_strip_word_edges(w).casefold() for w in words} - {""}
+    return [
+        Cue([Word(_mask_token(w.text, keys), w.start, w.end) for w in cue.words])
+        for cue in cues
+    ]
+
+
+def _mask_token(text: str, keys: Set[str]) -> str:
+    def stars(word: str) -> str:
+        if len(word) < 3:
+            return word[:1] + "*" * (len(word) - 1)
+        return word[0] + "*" * (len(word) - 2) + word[-1]
+
+    def mask_part(part: str) -> str:
+        if part.casefold() in keys:
+            return stars(part)
+        if part[-2:].casefold() in ("'s", "’s") and part[:-2].casefold() in keys:
+            return stars(part[:-2]) + part[-2:]
+        return part
+
+    def mask_word(match: "re.Match[str]") -> str:
+        word = match.group()
+        if word.casefold() in keys:
+            return stars(word)
+        return "-".join(mask_part(part) for part in word.split("-"))
+
+    return _WORD_IN_TOKEN.sub(mask_word, text)
 
 
 def _strip_word_edges(text: str) -> str:
