@@ -8,7 +8,14 @@ from typing import List, Optional
 
 from . import __version__
 from .align import estimate_words, shift_words
-from .grouping import DEFAULT_FILLERS, group_words, remove_fillers, strip_punctuation
+from .grouping import (
+    DEFAULT_FILLERS,
+    DEFAULT_PROFANITY,
+    group_words,
+    mask_profanity,
+    remove_fillers,
+    strip_punctuation,
+)
 from .presets import ANIMATIONS, PRESETS, get_preset
 from .readers import InputFormatError, parse_text, read_words
 from .writers import WRITERS
@@ -104,6 +111,17 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
         action="store_true",
         help="strip leading and trailing punctuation from displayed words",
     )
+    p.add_argument(
+        "--mask-profanity",
+        action="store_true",
+        help="replace the middle letters of swear words with * (small English list)",
+    )
+    p.add_argument(
+        "--mask-file",
+        metavar="PATH",
+        help="file of more words to mask, in the --emphasize-file format; "
+        "implies --mask-profanity",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -152,10 +170,16 @@ def _emphasis_words(args: argparse.Namespace) -> Optional[List[str]]:
     for value in args.emphasize or []:
         found += value.split(",")
     if args.emphasize_file:
-        text = Path(args.emphasize_file).read_text(encoding="utf-8")
-        for line in text.splitlines():
-            if not line.lstrip().startswith("#"):
-                found += line.replace(",", " ").split()
+        found += _read_word_list(args.emphasize_file)
+    return found
+
+
+def _read_word_list(path: str) -> List[str]:
+    """Words separated by commas or whitespace; lines starting with # are ignored."""
+    found: List[str] = []
+    for line in Path(path).read_text(encoding="utf-8-sig").splitlines():
+        if not line.lstrip().startswith("#"):
+            found += line.replace(",", " ").split()
     return found
 
 
@@ -187,6 +211,9 @@ def _render(words, args: argparse.Namespace) -> str:
     if args.strip_punctuation:
         # After grouping, so sentence ends still break cues.
         cues = strip_punctuation(cues)
+    if args.mask_profanity or args.mask_file:
+        extra = _read_word_list(args.mask_file) if args.mask_file else []
+        cues = mask_profanity(cues, [*DEFAULT_PROFANITY, *extra])
     fmt = _resolve_format(args)
     if fmt == "ass":
         return WRITERS[fmt](cues, preset, highlight=not args.no_highlight)

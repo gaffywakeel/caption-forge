@@ -69,6 +69,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `--case upper\|keep` | Force upper case, or keep the original casing |
 | `--remove-fillers`, `--fillers WORDS` | Drop filler words before grouping (default `um`, `umm`, `uh`, `uhh`, `uhm`, `erm`); `--fillers like,basically` uses your list instead. Matching ignores case and leading or trailing punctuation. The word before a filler keeps its end time, and a filler's full stop moves to the word before it |
 | `--strip-punctuation` | Strip leading and trailing punctuation from each displayed word, after grouping, so cues still break at sentence ends but commas and full stops are not shown |
+| `--mask-profanity`, `--mask-file PATH` | Replace the middle letters of swear words with `*` (`shit` becomes `s**t`) in every output format. The built-in list is small, English only, and leaves out mild words such as `damn`; `--mask-file` adds your own (same format as `--emphasize-file`) and implies `--mask-profanity`. Matching ignores case and surrounding punctuation and is on whole words, including the parts of hyphenated words and possessives. A two-letter word keeps only its first letter |
 
 ## Input formats
 

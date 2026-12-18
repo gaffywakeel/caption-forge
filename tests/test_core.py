@@ -15,6 +15,7 @@ from caption_forge import (
     parse_subtitles,
     parse_words,
     shift_words,
+    mask_profanity,
     remove_fillers,
     strip_punctuation,
     to_ass,
@@ -266,6 +267,37 @@ class RemoveFillersTests(unittest.TestCase):
     def test_leading_filler_with_end_mark(self):
         words = [Word("Um.", 0.0, 0.4), Word("Yes", 0.5, 0.7)]
         self.assertEqual(remove_fillers(words), words[1:])
+
+
+class MaskProfanityTests(unittest.TestCase):
+    def mask(self, text, *extra):
+        cues = group_words(words((text, 0, 1)))
+        return mask_profanity(cues, *extra)[0].text
+
+    def test_middle_letters_keeping_case_and_punctuation(self):
+        self.assertEqual(self.mask("Shit!"), "S**t!")
+        self.assertEqual(self.mask('"FUCKING,'), '"F*****G,')
+        self.assertEqual(self.mask("'shit'"), "'s**t'")
+
+    def test_whole_words_only(self):
+        self.assertEqual(self.mask("Shitake"), "Shitake")
+        self.assertEqual(self.mask("Scunthorpe"), "Scunthorpe")
+
+    def test_hyphenated_parts_and_possessives(self):
+        self.assertEqual(self.mask("bullshit-free"), "b******t-free")
+        self.assertEqual(self.mask("shit's"), "s**t's")
+
+    def test_custom_list_replaces_the_default(self):
+        self.assertEqual(self.mask("heck", ["HECK"]), "h**k")
+        self.assertEqual(self.mask("shit", ["heck"]), "shit")
+        self.assertEqual(self.mask("ox", ["ox"]), "o*")
+
+    def test_timings_are_unchanged(self):
+        cues = group_words(words(("oh", 0, 0.5), ("shit", 0.5, 1.25)))
+        masked = mask_profanity(cues)
+        self.assertEqual(
+            [(w.start, w.end) for w in masked[0].words], [(0, 0.5), (0.5, 1.25)]
+        )
 
 
 class OrphanTests(unittest.TestCase):
@@ -1021,6 +1053,31 @@ class CliTests(unittest.TestCase):
         )
         self.assertEqual(code, 1)
         self.assertIn("every word was removed as a filler", err)
+
+    def test_mask_profanity_option(self):
+        data = (
+            '[{"word": "Holy", "start": 0, "end": 0.4},'
+            ' {"word": "shit,", "start": 0.4, "end": 0.8},'
+            ' {"word": "heck", "start": 0.8, "end": 1.2}]'
+        )
+        args = ("convert", "-", "-f", "srt", "--case", "keep")
+        code, out, _ = self.run_cli_stdin(data, *args)
+        self.assertEqual(code, 0)
+        self.assertIn("shit,", out)
+        code, out, _ = self.run_cli_stdin(data, *args, "--mask-profanity")
+        self.assertEqual(code, 0)
+        self.assertIn("Holy s**t, heck", out)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mask.txt"
+            path.write_text("# mild\nheck\n", encoding="utf-8")
+            code, out, _ = self.run_cli_stdin(data, *args, "--mask-file", str(path))
+            self.assertEqual(code, 0)
+            self.assertIn("Holy s**t, h**k", out)
+            code, _, err = self.run_cli_stdin(
+                data, *args, "--mask-file", str(path.with_name("missing.txt"))
+            )
+            self.assertEqual(code, 2)
+            self.assertIn("missing.txt", err)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -3,7 +3,12 @@
 __version__ = "0.1.0"
 
 from .align import estimate_words, shift_words  # noqa: E402
-from .grouping import group_words, remove_fillers, strip_punctuation  # noqa: E402
+from .grouping import (  # noqa: E402
+    group_words,
+    mask_profanity,
+    remove_fillers,
+    strip_punctuation,
+)
 from .models import Cue, Word  # noqa: E402
 from .presets import PRESETS, Preset, get_preset  # noqa: E402
 from .readers import parse_words, read_words  # noqa: E402
@@ -19,6 +24,7 @@ __all__ = [
     "estimate_words",
     "shift_words",
     "group_words",
+    "mask_profanity",
     "remove_fillers",
     "strip_punctuation",
     "parse_words",
