@@ -7,6 +7,7 @@ from unittest import mock
 from pathlib import Path
 
 from caption_forge import (
+    apply_script,
     Cue,
     Word,
     estimate_words,
@@ -412,6 +413,55 @@ class MinDurationTests(unittest.TestCase):
     def test_negative_min_duration_is_rejected(self):
         with self.assertRaises(ValueError):
             group_words(words(("a", 0, 1)), min_duration=-1)
+
+
+class ApplyScriptTests(unittest.TestCase):
+    def heard(self, *items):
+        return [Word(text, start, end) for text, start, end in items]
+
+    def test_script_spelling_with_asr_timings(self):
+        words = self.heard(("hello", 0.0, 0.4), ("jon", 0.5, 0.9))
+        result = apply_script(words, "Hello, John!")
+        self.assertEqual(result, self.heard(("Hello,", 0.0, 0.4), ("John!", 0.5, 0.9)))
+
+    def test_split_and_merged_words_share_the_replaced_time(self):
+        words = self.heard(("use", 0.0, 0.2), ("cap", 0.2, 0.5), ("cut", 0.5, 0.8))
+        result = apply_script(words, "Use CapCut")
+        self.assertEqual(result, self.heard(("Use", 0.0, 0.2), ("CapCut", 0.2, 0.8)))
+        result = apply_script(self.heard(("a", 0.0, 0.2), ("gonna", 0.2, 1.0)), "a going to")
+        self.assertEqual([w.text for w in result], ["a", "going", "to"])
+        self.assertEqual((result[1].start, result[-1].end), (0.2, 1.0))
+        self.assertEqual(result[1].end, result[2].start)
+
+    def test_missed_word_goes_into_the_silence(self):
+        words = self.heard(("we", 0.0, 0.3), ("won", 1.0, 1.4))
+        result = apply_script(words, "we really won")
+        self.assertEqual(result[1], Word("really", 0.3, 1.0))
+
+    def test_missed_word_without_a_gap_shares_a_neighbours_time(self):
+        words = self.heard(("we", 0.0, 0.6), ("won", 0.6, 1.0))
+        for script in ("we all won", "so we won"):
+            result = apply_script(words, script)
+            self.assertEqual(" ".join(w.text for w in result), script)
+            self.assertEqual((result[0].start, result[-1].end), (0.0, 1.0))
+            for first, second in zip(result, result[1:]):
+                self.assertEqual(first.end, second.start)
+
+    def test_missed_word_at_the_end(self):
+        result = apply_script(self.heard(("we", 0.0, 0.3), ("won", 0.3, 1.0)), "we won big")
+        self.assertEqual((result[-1].text, result[-1].end), ("big", 1.0))
+
+    def test_ad_libs_are_kept_and_lone_punctuation_stays_with_its_word(self):
+        words = self.heard(("wait", 0.0, 0.3), ("um", 0.3, 0.5), ("what", 0.5, 0.9))
+        result = apply_script(words, "Wait \u2014 what?")
+        self.assertEqual([w.text for w in result], ["Wait \u2014", "um", "what?"])
+
+    def test_wrong_or_empty_script_is_rejected(self):
+        words = self.heard(("hello", 0.0, 0.4))
+        with self.assertRaisesRegex(ValueError, "no words in common"):
+            apply_script(words, "completely different")
+        with self.assertRaisesRegex(ValueError, "no words"):
+            apply_script(words, " -- ")
 
 
 class AlignTests(unittest.TestCase):
@@ -1078,6 +1128,21 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(code, 2)
             self.assertIn("missing.txt", err)
+
+    def test_script_option(self):
+        fixtures = Path(__file__).parent / "fixtures"
+        args = (
+            "convert", str(fixtures / "misheard.json"), "--case", "keep",
+            "--script", str(fixtures / "misheard.txt"),
+        )
+        code, out, _ = self.run_cli(*args)
+        self.assertEqual(code, 0)
+        self.assertIn("Meet Siobhan.", out)
+        self.assertIn("in CapCut.", out)
+        self.assertNotIn("shivon", out)
+        code, _, err = self.run_cli(*args[:-1], str(fixtures / "missing.txt"))
+        self.assertEqual(code, 2)
+        self.assertIn("missing.txt", err)
 
     def test_bad_input_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:
