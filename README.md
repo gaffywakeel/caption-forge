@@ -35,6 +35,9 @@ caption-forge convert existing.srt -o captions.ass
 # Read from stdin with '-' (JSON, SRT or WebVTT)
 caption-forge convert - -o captions.srt < words.json
 
+# Fix the transcription's spelling and punctuation from your script
+caption-forge convert words.json --script script.txt -o captions.ass
+
 # Only have the script and the voiceover length?
 caption-forge script script.txt --duration 32.5 -o captions.ass
 
@@ -56,6 +59,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `-o, --output` | Output file; the format comes from the extension (`.srt`, `.vtt`, `.ass`, `.json`) |
 | `-f, --format` | Force a format: `srt`, `vtt`, `ass` or `json` |
 | `--preset` | `shorts` (default), `reels-lower`, `youtube`. Run `caption-forge presets` to list them |
+| `--script PATH` | (`convert` only) The script that was read out: captions take its spelling and punctuation and keep the input's timings. See [Correcting a transcription](#correcting-a-transcription-with-your-script) |
 | `--max-words`, `--max-chars` | Cue size limits (each preset has its own defaults) |
 | `--max-lines 1\|2` | `2` breaks a cue longer than half of `--max-chars` into two balanced lines (`youtube` uses 2, the vertical presets 1) |
 | `--max-gap` | A silence longer than this many seconds starts a new cue (default 0.6) |
@@ -114,6 +118,25 @@ real word timestamps when you have them.
 Pass `-` as the input to read from stdin, as `script -` does. With no file extension to go
 by, text that starts with `[` or `{` is read as JSON and anything else as subtitles (WebVTT
 when it starts with `WEBVTT`, otherwise SRT).
+
+## Correcting a transcription with your script
+
+Speech recognition often misspells names and brands. If you wrote the script, pass it with
+`--script`:
+
+```bash
+caption-forge convert words.json --script script.txt -o captions.ass
+```
+
+Transcribed words are matched to script words ignoring case and punctuation, and each takes
+the script's spelling with the transcription's timing. Where they differ (`cap cut` for
+`CapCut`), the script words share the time of the words they replace. A script word the
+transcription missed goes into the silence where it belongs if there is room, otherwise it
+shares a neighbouring word's time. Words you said that are not in the script, such as
+ad-libs, are kept as transcribed. A script with no words in common with the transcription
+is an error, so a wrong file does not go unnoticed. The script file is plain text: put only
+the spoken words in it, without headings or stage directions. In Python, use
+`apply_script(words, script_text)`.
 
 ## JSON output
 

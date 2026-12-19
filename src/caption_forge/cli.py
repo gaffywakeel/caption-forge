@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
-from .align import estimate_words, shift_words
+from .align import apply_script, estimate_words, shift_words
 from .grouping import (
     DEFAULT_FILLERS,
     DEFAULT_PROFANITY,
@@ -140,6 +140,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="JSON from Whisper, WhisperX, ElevenLabs Scribe, Deepgram, AssemblyAI, "
         "a plain word list, or an .srt/.vtt file ('-' for stdin)",
     )
+    conv.add_argument(
+        "--script",
+        metavar="PATH",
+        help="the script that was read out; captions use its spelling and punctuation "
+        "with the input's timings",
+    )
     _add_output_args(conv)
 
     est = sub.add_parser("script", help="estimate timings from a plain-text script")
@@ -249,6 +255,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not words:
             print("caption-forge: no words found in input", file=sys.stderr)
             return 1
+        if args.command == "convert" and args.script is not None:
+            words = apply_script(words, Path(args.script).read_text(encoding="utf-8-sig"))
         words = shift_words(words, args.offset)
         if not words:
             print("caption-forge: every word ends before 0 after --offset", file=sys.stderr)

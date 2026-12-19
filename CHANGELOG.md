@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `convert --script script.txt` corrects the transcription's spelling and punctuation from the script while keeping its timings; `apply_script()` in the API (#19)
 - `--mask-profanity` replaces the middle letters of swear words with `*`, and `--mask-file PATH` adds words to the built-in list; `mask_profanity()` in the API (#18)
 - `--remove-fillers` drops filler words (um, uh, erm) before grouping, and `--fillers WORDS` sets the list; `remove_fillers()` in the API (#17)
 - ASS: `--emphasize money,free` and `--emphasize-file words.txt` draw matching words (case and edge punctuation ignored) in `--emphasis-color` (default `FF3B30`) and upper case; preset fields `emphasis_words` and `emphasis_color` (#15)

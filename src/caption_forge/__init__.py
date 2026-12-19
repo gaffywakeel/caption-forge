@@ -2,7 +2,7 @@
 
 __version__ = "0.1.0"
 
-from .align import estimate_words, shift_words  # noqa: E402
+from .align import apply_script, estimate_words, shift_words  # noqa: E402
 from .grouping import (  # noqa: E402
     group_words,
     mask_profanity,
@@ -21,6 +21,7 @@ __all__ = [
     "Preset",
     "PRESETS",
     "get_preset",
+    "apply_script",
     "estimate_words",
     "shift_words",
     "group_words",
