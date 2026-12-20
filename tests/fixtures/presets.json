@@ -1,0 +1,16 @@
+{
+  "brand": {
+    "font": "Montserrat",
+    "font_size": 88,
+    "highlight_color": "00E5FF",
+    "animation": "pop",
+    "emphasis_words": ["free"]
+  },
+  "podcast": {
+    "alignment": 2,
+    "margin_v": 300,
+    "uppercase": false,
+    "max_words": 5,
+    "max_chars": 28
+  }
+}

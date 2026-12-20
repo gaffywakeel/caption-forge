@@ -10,7 +10,7 @@ from .grouping import (  # noqa: E402
     strip_punctuation,
 )
 from .models import Cue, Word  # noqa: E402
-from .presets import PRESETS, Preset, get_preset  # noqa: E402
+from .presets import PRESETS, Preset, get_preset, load_presets  # noqa: E402
 from .readers import parse_words, read_words  # noqa: E402
 from .subtitles import parse_subtitles  # noqa: E402
 from .writers import to_ass, to_json, to_srt, to_vtt  # noqa: E402
@@ -21,6 +21,7 @@ __all__ = [
     "Preset",
     "PRESETS",
     "get_preset",
+    "load_presets",
     "apply_script",
     "estimate_words",
     "shift_words",

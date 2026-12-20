@@ -58,7 +58,8 @@ caption-forge convert voiceover.json -o captions.ass
 | --- | --- |
 | `-o, --output` | Output file; the format comes from the extension (`.srt`, `.vtt`, `.ass`, `.json`) |
 | `-f, --format` | Force a format: `srt`, `vtt`, `ass` or `json` |
-| `--preset` | `shorts` (default), `reels-lower`, `youtube`. Run `caption-forge presets` to list them |
+| `--preset NAME` | `shorts` (default), `reels-lower`, `youtube`, or one from `--preset-file`. Run `caption-forge presets` to list them |
+| `--preset-file PATH` | Load your own presets from a JSON file. See [Custom presets](#custom-presets) |
 | `--script PATH` | (`convert` only) The script that was read out: captions take its spelling and punctuation and keep the input's timings. See [Correcting a transcription](#correcting-a-transcription-with-your-script) |
 | `--max-words`, `--max-chars` | Cue size limits (each preset has its own defaults) |
 | `--max-lines 1\|2` | `2` breaks a cue longer than half of `--max-chars` into two balanced lines (`youtube` uses 2, the vertical presets 1) |
@@ -74,6 +75,37 @@ caption-forge convert voiceover.json -o captions.ass
 | `--remove-fillers`, `--fillers WORDS` | Drop filler words before grouping (default `um`, `umm`, `uh`, `uhh`, `uhm`, `erm`); `--fillers like,basically` uses your list instead. Matching ignores case and leading or trailing punctuation. The word before a filler keeps its end time, and a filler's full stop moves to the word before it |
 | `--strip-punctuation` | Strip leading and trailing punctuation from each displayed word, after grouping, so cues still break at sentence ends but commas and full stops are not shown |
 | `--mask-profanity`, `--mask-file PATH` | Replace the middle letters of swear words with `*` (`shit` becomes `s**t`) in every output format. The built-in list is small, English only, and leaves out mild words such as `damn`; `--mask-file` adds your own (same format as `--emphasize-file`) and implies `--mask-profanity`. Matching ignores case and surrounding punctuation and is on whole words, including the parts of hyphenated words and possessives. A two-letter word keeps only its first letter |
+
+## Custom presets
+
+Keep your own styles in a JSON file that maps each preset name to its settings:
+
+```json
+{
+  "brand": {"font": "Montserrat", "font_size": 88, "highlight_color": "00E5FF", "animation": "pop"},
+  "podcast": {"alignment": 2, "margin_v": 300, "uppercase": false, "max_words": 5, "max_chars": 28}
+}
+```
+
+```bash
+caption-forge presets --preset-file my.json
+```
+
+```bash
+caption-forge convert words.json --preset-file my.json --preset brand -o captions.ass
+```
+
+Settings are `Preset` fields: `width`, `height`, `font`, `font_size`, `bold`,
+`primary_color`, `highlight_color`, `outline_color`, `outline`, `shadow`, `alignment`
+(ASS numpad position), `margin_v`, `uppercase`, `max_words`, `max_chars`, `max_lines`,
+`animation`, `box`, `box_color`, `box_opacity`, `emphasis_words` (a list of strings) and
+`emphasis_color`. Colours are RGB hex strings. A setting you leave out takes the `Preset`
+default, which is the `shorts` look without the pop animation. Unknown keys and values of
+the wrong type are errors.
+
+`--preset` can be left out when the file defines only one preset. A preset named like a
+built-in one replaces it, and flags such as `--font` still override the file. In Python,
+use `get_preset("brand", load_presets("my.json"))`.
 
 ## Input formats
 
