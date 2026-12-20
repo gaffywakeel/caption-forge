@@ -1,7 +1,9 @@
 """Named style presets for ASS output and default grouping."""
 
-from dataclasses import dataclass, replace
-from typing import Dict, Iterable, Tuple
+import json
+from dataclasses import dataclass, fields, replace
+from pathlib import Path
+from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, Union
 
 ANIMATIONS: Tuple[str, ...] = ("none", "pop")
 
@@ -82,11 +84,64 @@ PRESETS: Dict[str, Preset] = {
 }
 
 
-def get_preset(name: str, **overrides) -> Preset:
+# Preset fields a preset file may set; the name comes from the file's key.
+_FILE_FIELDS = {f.name: f.type for f in fields(Preset) if f.name != "name"}
+
+_TYPE_NAMES = {int: "a whole number", bool: "true or false", str: "a string"}
+
+
+def _check_value(where: str, key: str, value: Any) -> None:
+    kind = _FILE_FIELDS[key]
+    if kind in _TYPE_NAMES:
+        # type() rather than isinstance(): true is not a font size.
+        ok, expected = type(value) is kind, _TYPE_NAMES[kind]
+    else:  # emphasis_words
+        ok = isinstance(value, list) and all(isinstance(w, str) for w in value)
+        expected = "a list of strings"
+    if not ok:
+        raise ValueError(f"{where}: {key!r} must be {expected}, got {json.dumps(value)}")
+
+
+def load_presets(path: Union[str, Path]) -> Dict[str, Preset]:
+    """Read presets from a JSON file: ``{"name": {"font_size": 80, ...}, ...}``.
+
+    Each preset may set any :class:`Preset` field except ``name``; the others keep
+    the ``Preset`` defaults. Unknown keys and values of the wrong type raise
+    ``ValueError``.
+    """
     try:
-        base = PRESETS[name]
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except ValueError as exc:
+        raise ValueError(f"preset file {path} is not valid JSON: {exc}") from None
+    if not isinstance(data, dict) or not data:
+        raise ValueError(f"preset file {path} must be an object of preset names to settings")
+    loaded: Dict[str, Preset] = {}
+    for name, settings in data.items():
+        where = f"preset {name!r} in {path}"
+        if not isinstance(settings, dict):
+            raise ValueError(f"{where} must be an object of settings")
+        unknown = [k for k in settings if k not in _FILE_FIELDS]
+        if unknown:
+            raise ValueError(
+                f"{where}: unknown key {', '.join(map(repr, unknown))} "
+                f"(allowed: {', '.join(_FILE_FIELDS)})"
+            )
+        for key, value in settings.items():
+            _check_value(where, key, value)
+        try:
+            loaded[name] = Preset(name=name, **settings)
+        except ValueError as exc:
+            raise ValueError(f"{where}: {exc}") from None
+    return loaded
+
+
+def get_preset(name: str, presets: Optional[Mapping[str, Preset]] = None, **overrides) -> Preset:
+    """Look up ``name`` in ``presets`` (default: the built-in ones) and apply overrides."""
+    available = PRESETS if presets is None else presets
+    try:
+        base = available[name]
     except KeyError:
-        known = ", ".join(sorted(PRESETS))
+        known = ", ".join(sorted(available))
         raise ValueError(f"unknown preset {name!r} (choose from: {known})") from None
     clean = {k: v for k, v in overrides.items() if v is not None}
     return replace(base, **clean) if clean else base

@@ -13,6 +13,7 @@ from caption_forge import (
     estimate_words,
     get_preset,
     group_words,
+    load_presets,
     parse_subtitles,
     parse_words,
     shift_words,
@@ -889,6 +890,104 @@ class EmphasisTests(unittest.TestCase):
             with redirect_stderr(err):
                 code = main(args + ["--emphasize-file", str(Path(tmp) / "missing.txt")])
             self.assertEqual(code, 2)
+
+
+class PresetFileTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "my.json"
+
+    def write(self, data):
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        return str(self.path)
+
+    def run_cli(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def convert(self, *argv):
+        return self.run_cli("convert", str(FIXTURES / "whisper.json"), "-f", "ass", *argv)
+
+    def test_example_fixture_loads(self):
+        loaded = load_presets(FIXTURES / "presets.json")
+        self.assertEqual(list(loaded), ["brand", "podcast"])
+        self.assertEqual(loaded["brand"].name, "brand")
+        self.assertEqual(loaded["brand"].emphasis_words, ("free",))
+        self.assertFalse(loaded["podcast"].uppercase)
+        preset = get_preset("brand", loaded, font_size=50)
+        self.assertEqual((preset.font, preset.font_size), ("Montserrat", 50))
+
+    def test_cli_uses_a_preset_from_the_file(self):
+        code, out, _ = self.convert(
+            "--preset-file", str(FIXTURES / "presets.json"), "--preset", "brand"
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("Style: Default,Montserrat,88,", out)
+
+    def test_flags_override_the_file(self):
+        path = self.write({"one": {"font": "Impact"}})
+        _, out, _ = self.convert("--preset-file", path, "--font", "Verdana")
+        self.assertIn("Style: Default,Verdana,", out)
+
+    def test_single_preset_needs_no_name_and_built_ins_still_work(self):
+        path = self.write({"one": {"font": "Impact"}})
+        _, out, _ = self.convert("--preset-file", path)
+        self.assertIn("Style: Default,Impact,", out)
+        code, out, _ = self.convert("--preset-file", path, "--preset", "youtube")
+        self.assertEqual(code, 0)
+        self.assertIn("PlayResX: 1920", out)
+
+    def test_file_preset_replaces_a_built_in_one(self):
+        path = self.write({"shorts": {"font": "Impact"}})
+        _, out, _ = self.convert("--preset-file", path, "--preset", "shorts")
+        self.assertIn("Style: Default,Impact,", out)
+
+    def test_several_presets_need_a_name(self):
+        code, _, err = self.convert("--preset-file", str(FIXTURES / "presets.json"))
+        self.assertEqual(code, 2)
+        self.assertIn("pick one with --preset (brand, podcast)", err)
+
+    def test_unknown_preset_name(self):
+        code, _, err = self.convert("--preset", "nope")
+        self.assertEqual(code, 2)
+        self.assertIn("unknown preset 'nope'", err)
+
+    def test_presets_command_lists_file_presets(self):
+        code, out, _ = self.run_cli("presets", "--preset-file", str(FIXTURES / "presets.json"))
+        self.assertEqual(code, 0)
+        for name in ("shorts", "youtube", "brand", "podcast"):
+            self.assertIn(name, out)
+
+    def test_bad_files_give_clear_errors(self):
+        cases = [
+            ({"a": {"fnt": "x"}}, "unknown key 'fnt'"),
+            ({"a": {"name": "b"}}, "unknown key 'name'"),
+            ({"a": {"font_size": "big"}}, "'font_size' must be a whole number"),
+            ({"a": {"outline": True}}, "'outline' must be a whole number"),
+            ({"a": {"bold": 1}}, "'bold' must be true or false"),
+            ({"a": {"emphasis_words": "free"}}, "must be a list of strings"),
+            ({"a": {"max_lines": 3}}, "max_lines must be 1 or 2"),
+            ({"a": []}, "must be an object of settings"),
+            ([], "must be an object of preset names"),
+            ({}, "must be an object of preset names"),
+        ]
+        for data, message in cases:
+            with self.subTest(data=data):
+                code, _, err = self.run_cli("presets", "--preset-file", self.write(data))
+                self.assertEqual(code, 2)
+                self.assertIn(message, err)
+
+    def test_invalid_json_and_missing_file(self):
+        self.path.write_text("{oops", encoding="utf-8")
+        code, _, err = self.convert("--preset-file", str(self.path))
+        self.assertEqual(code, 2)
+        self.assertIn("is not valid JSON", err)
+        code, _, err = self.convert("--preset-file", str(self.path) + ".missing")
+        self.assertEqual(code, 2)
+        self.assertIn("caption-forge: error:", err)
 
 
 class CliTests(unittest.TestCase):

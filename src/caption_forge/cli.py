@@ -4,7 +4,7 @@ import argparse
 import math
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from . import __version__
 from .align import apply_script, estimate_words, shift_words
@@ -16,7 +16,7 @@ from .grouping import (
     remove_fillers,
     strip_punctuation,
 )
-from .presets import ANIMATIONS, PRESETS, get_preset
+from .presets import ANIMATIONS, PRESETS, Preset, get_preset, load_presets
 from .readers import InputFormatError, parse_text, read_words
 from .writers import WRITERS
 
@@ -31,7 +31,13 @@ def _finite_float(text: str) -> float:
 def _add_output_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("-o", "--output", help="output file (format inferred from extension)")
     p.add_argument("-f", "--format", choices=sorted(WRITERS), help="output format")
-    p.add_argument("--preset", default="shorts", choices=sorted(PRESETS))
+    p.add_argument(
+        "--preset",
+        metavar="NAME",
+        help=f"{', '.join(PRESETS)} or a name from --preset-file (default: shorts, "
+        "or the file's preset when it defines only one)",
+    )
+    _add_preset_file_arg(p)
     p.add_argument("--max-words", type=int, help="max words per cue (preset default)")
     p.add_argument("--max-chars", type=int, help="max characters per cue (preset default)")
     p.add_argument(
@@ -124,6 +130,14 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_preset_file_arg(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--preset-file",
+        metavar="PATH",
+        help="JSON file of your own presets; one named like a built-in preset replaces it",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="caption-forge",
@@ -154,7 +168,8 @@ def build_parser() -> argparse.ArgumentParser:
     est.add_argument("--lead-in", type=float, default=0.0, help="silence before speech (s)")
     _add_output_args(est)
 
-    sub.add_parser("presets", help="list available style presets")
+    listing = sub.add_parser("presets", help="list available style presets")
+    _add_preset_file_arg(listing)
     return parser
 
 
@@ -189,10 +204,28 @@ def _read_word_list(path: str) -> List[str]:
     return found
 
 
+def _select_preset(args: argparse.Namespace) -> Tuple[str, Dict[str, Preset]]:
+    """The preset name to use and every preset it can be chosen from."""
+    if args.preset_file is None:
+        return args.preset or "shorts", PRESETS
+    loaded = load_presets(args.preset_file)
+    name = args.preset
+    if name is None:
+        if len(loaded) > 1:
+            raise ValueError(
+                f"{args.preset_file} defines several presets; pick one with --preset "
+                f"({', '.join(loaded)})"
+            )
+        name = next(iter(loaded))
+    return name, {**PRESETS, **loaded}
+
+
 def _render(words, args: argparse.Namespace) -> str:
     uppercase = None if args.case is None else args.case == "upper"
+    name, presets = _select_preset(args)
     preset = get_preset(
-        args.preset,
+        name,
+        presets,
         font=args.font,
         font_size=args.font_size,
         highlight_color=args.highlight_color,
@@ -237,7 +270,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "presets":
-            for name, p in PRESETS.items():
+            loaded = load_presets(args.preset_file) if args.preset_file else {}
+            for name, p in {**PRESETS, **loaded}.items():
                 print(f"{name:12} {p.width}x{p.height}  {p.font} {p.font_size}px  "
                       f"max {p.max_words} words / {p.max_chars} chars / {p.max_lines} line"
                       + ("s" if p.max_lines > 1 else ""))

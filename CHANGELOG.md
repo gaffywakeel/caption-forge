@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--preset-file my.json` loads custom presets (any `Preset` field) for `convert`, `script` and `presets`; `load_presets()` in the API (#21)
 - Chinese and Japanese are joined without spaces (also when counting `max_chars`), `。！？` end a sentence, and `script`, SRT/VTT input and `--script` split their text into characters (#20)
 - `convert --script script.txt` corrects the transcription's spelling and punctuation from the script while keeping its timings; `apply_script()` in the API (#19)
 - `--mask-profanity` replaces the middle letters of swear words with `*`, and `--mask-file PATH` adds words to the built-in list; `mask_profanity()` in the API (#18)
