@@ -6,6 +6,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, Sequence
 from .grouping import _strip_word_edges
 from .models import Cue
 from .presets import Preset, get_preset
+from .text import join_words
 
 
 def _clock(seconds: float, sep: str) -> str:
@@ -71,11 +72,11 @@ def split_lines(texts: Sequence[str], max_lines: int, max_chars: int) -> List[Li
     one when there is a choice). Otherwise every word stays on one line.
     """
     indexes = list(range(len(texts)))
-    if max_lines < 2 or len(texts) < 2 or len(" ".join(texts)) <= max_chars / 2:
+    if max_lines < 2 or len(texts) < 2 or len(join_words(texts)) <= max_chars / 2:
         return [indexes]
 
     def key(k: int):
-        top, bottom = len(" ".join(texts[:k])), len(" ".join(texts[k:]))
+        top, bottom = len(join_words(texts[:k])), len(join_words(texts[k:]))
         return (max(top, bottom), top > bottom)
 
     k = min(range(1, len(texts)), key=key)
@@ -85,9 +86,9 @@ def split_lines(texts: Sequence[str], max_lines: int, max_chars: int) -> List[Li
 def _plain_text(cue: Cue, preset: Preset = None) -> str:
     texts = [w.text.upper() if preset and preset.uppercase else w.text for w in cue.words]
     if preset is None:
-        return " ".join(texts)
+        return join_words(texts)
     lines = split_lines(texts, preset.max_lines, preset.max_chars)
-    return "\n".join(" ".join(texts[i] for i in line) for line in lines)
+    return "\n".join(join_words([texts[i] for i in line]) for line in lines)
 
 
 def to_srt(cues: Sequence[Cue], preset: Preset = None) -> str:
@@ -146,8 +147,10 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
 
-    def join(parts: List[str], lines: List[List[int]]) -> str:
-        return "\\N".join(" ".join(parts[i] for i in line) for line in lines)
+    def join(parts: List[str], shown: List[str], lines: List[List[int]]) -> str:
+        return "\\N".join(
+            join_words([shown[i] for i in line], [parts[i] for i in line]) for line in lines
+        )
 
     hl = _ass_color(p.highlight_color)
     recolour = p.highlight_color.upper() != p.primary_color.upper()
@@ -169,7 +172,7 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
         if not highlight or not (recolour or pop):
             events.append(
                 f"Dialogue: 0,{_ass_clock(cue.start)},{_ass_clock(cue.end)},Default,,0,0,0,,"
-                + join(resting, lines)
+                + join(resting, shown, lines)
             )
             continue
         for i, word in enumerate(cue.words):
@@ -188,7 +191,7 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
             parts = [active if j == i else t for j, t in enumerate(resting)]
             events.append(
                 f"Dialogue: 0,{_ass_clock(word.start)},{_ass_clock(end)},Default,,0,0,0,,"
-                + join(parts, lines)
+                + join(parts, shown, lines)
             )
     return "\n".join(header + events) + "\n"
 
@@ -197,7 +200,7 @@ def to_json(cues: Sequence[Cue], preset: Preset = None) -> str:
     """JSON for web players: ``[{start, end, text, words: [{text, start, end}]}]``.
 
     Times are seconds rounded to milliseconds. The preset only sets the casing;
-    ``text`` is the cue's words joined by single spaces, with no line breaks.
+    ``text`` is the cue's words joined as :attr:`Cue.text` does, with no line breaks.
     """
 
     def case(text: str) -> str:
@@ -207,7 +210,7 @@ def to_json(cues: Sequence[Cue], preset: Preset = None) -> str:
         {
             "start": round(cue.start, 3),
             "end": round(cue.end, 3),
-            "text": " ".join(case(w.text) for w in cue.words),
+            "text": join_words([case(w.text) for w in cue.words]),
             "words": [
                 {"text": case(w.text), "start": round(w.start, 3), "end": round(w.end, 3)}
                 for w in cue.words

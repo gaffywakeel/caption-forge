@@ -1,0 +1,9 @@
+{"segments": [{"words": [
+  {"word": "今日", "start": 0.0, "end": 0.4},
+  {"word": "は", "start": 0.4, "end": 0.55},
+  {"word": "いい", "start": 0.55, "end": 0.85},
+  {"word": "天気", "start": 0.85, "end": 1.3},
+  {"word": "です。", "start": 1.3, "end": 1.7},
+  {"word": "散歩", "start": 1.75, "end": 2.2},
+  {"word": "しよう！", "start": 2.2, "end": 2.8}
+]}]}

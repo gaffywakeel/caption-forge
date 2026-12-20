@@ -4,14 +4,15 @@ import re
 from typing import Iterable, List, Sequence, Set
 
 from .models import Cue, Word
+from .text import join_words
 
-SENTENCE_END = (".", "!", "?", "…")
+SENTENCE_END = (".", "!", "?", "…", "。", "！", "？", "｡", "．")
 
 DEFAULT_FILLERS = ("um", "umm", "uh", "uhh", "uhm", "erm")
 
 # Punctuation that can be dropped from the edges of a displayed word.
 # Symbols that carry meaning, such as "$" in "$5", are left alone.
-_EDGE_PUNCTUATION = ".,!?;:…¿¡\"'“”‘’«»()[]{}<>-—–/\\*_·•"
+_EDGE_PUNCTUATION = ".,!?;:…¿¡\"'“”‘’«»()[]{}<>-—–/\\*_·•。、，．！？：；｡､「」『』（）【】《》〈〉｢｣・･"
 
 DEFAULT_PROFANITY = (
     "asshole", "assholes", "bastard", "bastards", "bitch", "bitches", "bitching",
@@ -65,7 +66,7 @@ def group_words(
     for word in words:
         if current:
             prev = current[-1]
-            projected_chars = len(" ".join(w.text for w in current)) + 1 + len(word.text)
+            projected_chars = len(join_words([w.text for w in [*current, word]]))
             should_break = (
                 len(current) >= max_words
                 or projected_chars > max_chars
@@ -106,7 +107,7 @@ def remove_fillers(
         mark = next((c for c in reversed(word.text) if c in SENTENCE_END), "")
         if mark and kept and not kept[-1].text.endswith(SENTENCE_END):
             last = kept[-1]
-            kept[-1] = Word(last.text.rstrip(",;:") + mark, last.start, last.end)
+            kept[-1] = Word(last.text.rstrip(",;:，、；：") + mark, last.start, last.end)
     return kept
 
 
@@ -224,7 +225,7 @@ def _rebalance_orphans(
             continue
         moved = prev.words[-1]
         new_words = [moved] + orphan.words
-        if len(" ".join(w.text for w in new_words)) > max_chars:
+        if len(Cue(new_words).text) > max_chars:
             continue
         cues[i - 1] = Cue(prev.words[:-1])
         cues[i] = Cue(new_words)
@@ -241,7 +242,7 @@ def _apply_min_duration(
     def can_merge(first: Cue, second: Cue) -> bool:
         return (
             len(first.words) + len(second.words) <= max_words
-            and len(first.text) + 1 + len(second.text) <= max_chars
+            and len(Cue(first.words + second.words).text) <= max_chars
             and second.start - first.end <= max_gap
         )
 

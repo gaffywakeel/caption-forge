@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from typing import List
 
+from .text import join_words
+
 
 @dataclass(frozen=True)
 class Word:
@@ -37,4 +39,4 @@ class Cue:
 
     @property
     def text(self) -> str:
-        return " ".join(w.text for w in self.words)
+        return join_words([w.text for w in self.words])

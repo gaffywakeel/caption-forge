@@ -138,6 +138,28 @@ is an error, so a wrong file does not go unnoticed. The script file is plain tex
 the spoken words in it, without headings or stage directions. In Python, use
 `apply_script(words, script_text)`.
 
+## Chinese and Japanese
+
+These languages are detected by their characters, so there is no flag to set:
+
+```bash
+caption-forge convert japanese.json --max-chars 9 -o captions.ass
+```
+
+- Words are joined without spaces, and `--max-chars` counts the characters shown. A Latin
+  word next to them keeps its space; numbers and full-width punctuation do not.
+- `。！？` end a sentence, and `--strip-punctuation` also removes CJK punctuation and brackets.
+- Full-width characters are about twice as wide as Latin ones, so lower `--max-chars` for
+  large fonts (around 9 for the vertical presets).
+- `--max-words` still applies to each transcribed word, which is often one or two characters.
+  Raise it if you want `--max-chars` alone to set the cue length.
+- `script`, SRT/VTT input and `--script` have no spaces to split on, so every character is
+  timed as a word (small kana and `ー` stay with the one before). With `--script`, a
+  transcribed word of several characters is split the same way. `--emphasize` and
+  `--mask-file` match one word at a time, so there they only match single characters.
+
+Korean puts spaces between words and needs none of this.
+
 ## JSON output
 
 `-f json` (or an `-o` file ending in `.json`) writes the grouped cues with their word
@@ -158,8 +180,8 @@ timings, so a web player can draw and animate the captions itself:
 ```
 
 Times are seconds, rounded to milliseconds. The preset and `--case` set the casing, and the
-grouping options decide the cues; `text` is the cue's words joined by single spaces, with no
-line breaks. Style options such as `--font` and `--highlight-color` only affect ASS.
+grouping options decide the cues; `text` is the cue's words joined by single spaces (none between
+Chinese or Japanese characters), with no line breaks. Style options such as `--font` and `--highlight-color` only affect ASS.
 
 ## Python API
 

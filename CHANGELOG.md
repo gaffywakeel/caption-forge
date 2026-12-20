@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Chinese and Japanese are joined without spaces (also when counting `max_chars`), `。！？` end a sentence, and `script`, SRT/VTT input and `--script` split their text into characters (#20)
 - `convert --script script.txt` corrects the transcription's spelling and punctuation from the script while keeping its timings; `apply_script()` in the API (#19)
 - `--mask-profanity` replaces the middle letters of swear words with `*`, and `--mask-file PATH` adds words to the built-in list; `mask_profanity()` in the API (#18)
 - `--remove-fillers` drops filler words (um, uh, erm) before grouping, and `--fillers WORDS` sets the list; `remove_fillers()` in the API (#17)
