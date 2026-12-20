@@ -13,8 +13,10 @@ from difflib import SequenceMatcher
 from typing import List, Tuple
 
 from .models import Word
+from .text import split_units
 
-_PAUSE_WEIGHT = {",": 2.0, ";": 2.5, ":": 2.5, ".": 4.0, "!": 4.0, "?": 4.0, "…": 4.0}
+_PAUSE_WEIGHT = {",": 2.0, ";": 2.5, ":": 2.5, ".": 4.0, "!": 4.0, "?": 4.0, "…": 4.0,
+    "、": 2.0, "，": 2.0, "；": 2.5, "：": 2.5, "。": 4.0, "！": 4.0, "？": 4.0}
 
 
 def _weight(token: str) -> float:
@@ -26,6 +28,11 @@ def _pause_after(token: str) -> float:
     return _PAUSE_WEIGHT.get(token[-1], 0.0) if token else 0.0
 
 
+def _tokens(script: str) -> List[str]:
+    """Words of ``script``; Chinese and Japanese are split into characters."""
+    return [unit for chunk in script.split() for unit in split_units(chunk)]
+
+
 def estimate_words(script: str, duration: float, lead_in: float = 0.0) -> List[Word]:
     """Spread the words of ``script`` across ``duration`` seconds."""
     if duration <= 0:
@@ -33,7 +40,7 @@ def estimate_words(script: str, duration: float, lead_in: float = 0.0) -> List[W
     if lead_in < 0 or lead_in >= duration:
         raise ValueError("lead_in must be between 0 and duration")
 
-    tokens = script.split()
+    tokens = _tokens(script)
     if not tokens:
         return []
 
@@ -67,7 +74,7 @@ def _script_tokens(script: str) -> List[str]:
     """Words of ``script``; a lone dash or similar stays with the word before it."""
     tokens: List[str] = []
     leading = ""
-    for token in script.split():
+    for token in _tokens(script):
         if _match_key(token):
             tokens.append(leading + token)
             leading = ""
@@ -106,7 +113,14 @@ def apply_script(words: List[Word], script: str) -> List[Word]:
     tokens = _script_tokens(script)
     if not tokens:
         raise ValueError("the script has no words")
-    heard = [w for w in words if _match_key(w.text)]
+    # A transcribed Chinese or Japanese word may hold several characters, so
+    # split it the same way as the script to compare the two.
+    heard: List[Word] = []
+    for w in words:
+        if not _match_key(w.text):
+            continue
+        units = split_units(w.text)
+        heard += [w] if len(units) == 1 else _spread(units, w.start, w.end)
     if not heard:
         return []
 

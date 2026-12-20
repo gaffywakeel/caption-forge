@@ -1153,5 +1153,57 @@ class CliTests(unittest.TestCase):
             self.assertIn("not valid JSON", err)
 
 
+class CJKTests(unittest.TestCase):
+    def setUp(self):
+        self.words = read_words(FIXTURES / "japanese.json")
+
+    def test_join_rules(self):
+        def text(*parts):
+            return Cue([Word(p, 0, 1) for p in parts]).text
+
+        self.assertEqual(text("你", "好,", "世界。"), "你好,世界。")
+        self.assertEqual(text("2024", "年"), "2024年")
+        self.assertEqual(text("使用", "CapCut", "剪辑"), "使用 CapCut 剪辑")
+        self.assertEqual(text("CapCut", "。"), "CapCut。")
+        self.assertEqual(text("Hello,", "world"), "Hello, world")
+        self.assertEqual(text("안녕", "하세요"), "안녕 하세요")
+
+    def test_max_chars_counts_characters_without_spaces(self):
+        cues = group_words(self.words, max_words=10, max_chars=7)
+        self.assertEqual([c.text for c in cues], ["今日はいい", "天気です。", "散歩しよう！"])
+
+    def test_writers_add_no_spaces(self):
+        cues = group_words(self.words, max_words=10, max_chars=18)
+        self.assertIn("今日はいい天気です。", to_srt(cues))
+        self.assertIn("今日はいい天気です。", to_vtt(cues))
+        self.assertEqual(json.loads(to_json(cues))[0]["text"], "今日はいい天気です。")
+        ass = to_ass(cues, get_preset("youtube", max_chars=12), highlight=False)
+        self.assertIn(",,今日はいい\\N天気です。", ass)
+        highlighted = to_ass(cues)
+        self.assertIn("今日{\\r}はいい天気です。", highlighted)
+
+    def test_strip_punctuation(self):
+        cues = strip_punctuation([Cue(words(("「今日", 0, 1), ("です。」", 1, 2)))])
+        self.assertEqual(cues[0].text, "今日です")
+
+    def test_script_is_split_into_characters(self):
+        ws = estimate_words("ちょっと「待って」。OK、CapCutで", 6.0)
+        self.assertEqual(
+            [w.text for w in ws],
+            ["ちょっ", "と", "「待っ", "て」。", "OK、", "CapCut", "で"],
+        )
+        self.assertEqual(ws[-1].end, 6.0)
+
+    def test_subtitle_input(self):
+        ws = parse_subtitles("1\n00:00:00,000 --> 00:00:02,000\n你好\n世界\n")
+        self.assertEqual([w.text for w in ws], ["你", "好", "世", "界"])
+        self.assertEqual(group_words(ws, max_words=10)[0].text, "你好世界")
+
+    def test_apply_script(self):
+        fixed = apply_script(self.words, "今日はいい天気だ。散歩しよう！")
+        self.assertEqual("".join(w.text for w in fixed), "今日はいい天気だ。散歩しよう！")
+        self.assertEqual((fixed[0].start, fixed[-1].end), (0.0, 2.8))
+
+
 if __name__ == "__main__":
     unittest.main()
