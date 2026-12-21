@@ -18,6 +18,7 @@ from .grouping import (
 )
 from .presets import ANIMATIONS, PRESETS, Preset, get_preset, load_presets
 from .readers import InputFormatError, parse_text, read_words
+from .stats import compute_stats, format_stats
 from .writers import WRITERS
 
 
@@ -168,6 +169,18 @@ def build_parser() -> argparse.ArgumentParser:
     est.add_argument("--lead-in", type=float, default=0.0, help="silence before speech (s)")
     _add_output_args(est)
 
+    stats = sub.add_parser(
+        "stats",
+        help="print word, cue and pacing numbers for the captions convert would write",
+    )
+    stats.add_argument(
+        "input", help="same inputs as convert ('-' for stdin); grouping options apply"
+    )
+    stats.add_argument(
+        "--script", metavar="PATH", help="correct the spelling from this script first"
+    )
+    _add_output_args(stats)
+
     listing = sub.add_parser("presets", help="list available style presets")
     _add_preset_file_arg(listing)
     return parser
@@ -220,7 +233,8 @@ def _select_preset(args: argparse.Namespace) -> Tuple[str, Dict[str, Preset]]:
     return name, {**PRESETS, **loaded}
 
 
-def _render(words, args: argparse.Namespace) -> str:
+def _build_cues(words, args: argparse.Namespace):
+    """The preset and the grouped, cleaned-up cues for ``words``."""
     uppercase = None if args.case is None else args.case == "upper"
     name, presets = _select_preset(args)
     preset = get_preset(
@@ -253,6 +267,11 @@ def _render(words, args: argparse.Namespace) -> str:
     if args.mask_profanity or args.mask_file:
         extra = _read_word_list(args.mask_file) if args.mask_file else []
         cues = mask_profanity(cues, [*DEFAULT_PROFANITY, *extra])
+    return preset, cues
+
+
+def _render(words, args: argparse.Namespace) -> str:
+    preset, cues = _build_cues(words, args)
     fmt = _resolve_format(args)
     if fmt == "ass":
         return WRITERS[fmt](cues, preset, highlight=not args.no_highlight)
@@ -276,7 +295,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                       f"max {p.max_words} words / {p.max_chars} chars / {p.max_lines} line"
                       + ("s" if p.max_lines > 1 else ""))
             return 0
-        if args.command == "convert":
+        if args.command in ("convert", "stats"):
             if args.input == "-":
                 words = parse_text(sys.stdin.read())
             else:
@@ -289,7 +308,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not words:
             print("caption-forge: no words found in input", file=sys.stderr)
             return 1
-        if args.command == "convert" and args.script is not None:
+        if args.command in ("convert", "stats") and args.script is not None:
             words = apply_script(words, Path(args.script).read_text(encoding="utf-8-sig"))
         words = shift_words(words, args.offset)
         if not words:
@@ -305,6 +324,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not words:
             print("caption-forge: every word was removed as a filler", file=sys.stderr)
             return 1
+        if args.command == "stats":
+            _, cues = _build_cues(words, args)
+            _emit(format_stats(compute_stats(cues)), args.output)
+            return 0
         _emit(_render(words, args), args.output)
         return 0
     except (InputFormatError, ValueError, OSError, OverflowError) as exc:

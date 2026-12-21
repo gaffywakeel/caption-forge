@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `caption-forge stats words.json` prints word and cue counts, words per minute, the longest and shortest cue and gaps over 1 s, using the same grouping options as `convert`; `compute_stats()` in the API (#22)
 - `--preset-file my.json` loads custom presets (any `Preset` field) for `convert`, `script` and `presets`; `load_presets()` in the API (#21)
 - Chinese and Japanese are joined without spaces (also when counting `max_chars`), `。！？` end a sentence, and `script`, SRT/VTT input and `--script` split their text into characters (#20)
 - `convert --script script.txt` corrects the transcription's spelling and punctuation from the script while keeping its timings; `apply_script()` in the API (#19)
