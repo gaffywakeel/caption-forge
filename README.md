@@ -41,6 +41,9 @@ caption-forge convert words.json --script script.txt -o captions.ass
 # Only have the script and the voiceover length?
 caption-forge script script.txt --duration 32.5 -o captions.ass
 
+# Word count, pace, longest and shortest cue and long gaps, to tune the settings
+caption-forge stats words.json --max-words 3
+
 # Burn into a video with ffmpeg
 ffmpeg -i video.mp4 -vf "ass=captions.ass" -c:a copy out.mp4
 ```
@@ -214,6 +217,14 @@ timings, so a web player can draw and animate the captions itself:
 Times are seconds, rounded to milliseconds. The preset and `--case` set the casing, and the
 grouping options decide the cues; `text` is the cue's words joined by single spaces (none between
 Chinese or Japanese characters), with no line breaks. Style options such as `--font` and `--highlight-color` only affect ASS.
+
+## Stats
+
+`caption-forge stats words.json` groups the words like `convert` does and prints numbers
+for tuning: words, cues, the spoken span, words per minute, the longest and shortest cue,
+and every silence between cues over 1 s. It takes the same input and grouping options as
+`convert` (`--preset`, `--max-words`, `--max-gap`, `--script`, `--offset` and so on);
+`-o` writes the report to a file. In Python, use `compute_stats(cues)` and `format_stats()`.
 
 ## Python API
 

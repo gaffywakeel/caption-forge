@@ -8,6 +8,7 @@ from pathlib import Path
 
 from caption_forge import (
     apply_script,
+    compute_stats,
     Cue,
     Word,
     estimate_words,
@@ -1302,6 +1303,35 @@ class CJKTests(unittest.TestCase):
         fixed = apply_script(self.words, "今日はいい天気だ。散歩しよう！")
         self.assertEqual("".join(w.text for w in fixed), "今日はいい天気だ。散歩しよう！")
         self.assertEqual((fixed[0].start, fixed[-1].end), (0.0, 2.8))
+
+
+class StatsTests(unittest.TestCase):
+    def test_compute_stats(self):
+        cues = [
+            Cue(words(("a", 0, 1), ("b", 1, 2))),
+            Cue(words(("c", 4, 4.5))),
+            Cue(words(("d", 5, 6), ("e", 6, 8))),
+        ]
+        st = compute_stats(cues)
+        self.assertEqual((st.words, st.cues, st.duration), (5, 3, 8))
+        self.assertEqual(st.words_per_minute, 37.5)
+        self.assertEqual(st.longest.text, "d e")
+        self.assertEqual(st.shortest.text, "c")
+        self.assertEqual(st.gaps, [(2, 2)])
+
+    def test_no_cues(self):
+        with self.assertRaises(ValueError):
+            compute_stats([])
+
+    def test_cli_stats(self):
+        out, err = io.StringIO(), io.StringIO()
+        fixture = str(Path(__file__).parent / "fixtures" / "whisper.json")
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(["stats", fixture, "--max-words", "2"])
+        self.assertEqual(code, 0, err.getvalue())
+        text = out.getvalue()
+        for label in ("Words", "Cues", "Pace", "Longest", "Shortest", "Gaps over 1 s"):
+            self.assertIn(label, text)
 
 
 if __name__ == "__main__":
