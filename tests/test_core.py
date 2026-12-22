@@ -1334,5 +1334,42 @@ class StatsTests(unittest.TestCase):
             self.assertIn(label, text)
 
 
+class TestUsageGuide(unittest.TestCase):
+    ROOT = Path(__file__).parent.parent
+    GUIDE = ROOT / "docs" / "usage.md"
+
+    def test_readme_links_guide(self):
+        self.assertTrue(self.GUIDE.is_file())
+        self.assertIn("docs/usage.md", (self.ROOT / "README.md").read_text())
+
+    def test_guide_covers_topics(self):
+        text = self.GUIDE.read_text()
+        for topic in ("fontsdir", "CapCut", "Premiere", "DaVinci Resolve", "Blender"):
+            self.assertIn(topic, text)
+
+    def test_relative_links_resolve(self):
+        import re
+
+        text = self.GUIDE.read_text()
+        for target in re.findall(r"\]\((\.\./[^)#]+)", text):
+            self.assertTrue((self.GUIDE.parent / target).exists(), target)
+
+    def test_guide_commands_run(self):
+        # The caption-forge commands shown in the guide must work as written.
+        fixture = str(FIXTURES / "whisper.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            for extra, name in (
+                ([], "captions.ass"),
+                (["--font", "Montserrat ExtraBold"], "captions.ass"),
+                (["--offset", "-1.5"], "captions.srt"),
+                ([], "captions.json"),
+            ):
+                out = Path(tmp) / name
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    code = main(["convert", fixture, *extra, "-o", str(out)])
+                self.assertEqual(code, 0, extra)
+                self.assertTrue(out.read_text().strip())
+
+
 if __name__ == "__main__":
     unittest.main()

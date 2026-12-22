@@ -48,6 +48,9 @@ caption-forge stats words.json --max-words 3
 ffmpeg -i video.mp4 -vf "ass=captions.ass" -c:a copy out.mp4
 ```
 
+Burning in with fonts, importing into CapCut, Premiere, DaVinci Resolve or Blender, and
+other ffmpeg details are in the [usage guide](docs/usage.md).
+
 Getting word timings with Whisper:
 
 ```bash
