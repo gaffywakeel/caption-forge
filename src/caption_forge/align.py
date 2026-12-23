@@ -3,9 +3,10 @@
 :func:`apply_script` keeps a transcription's timings and takes the spelling and
 punctuation from the script.
 
-:func:`estimate_words` is for when no transcription is available. It is a heuristic: each word gets a share of the total duration weighted by
-its length, with a little extra time after punctuation. It is good enough for
-voiceovers read at a steady pace; use real word timestamps when you have them.
+:func:`estimate_words` is for when no transcription is available. It is a
+heuristic: each word gets a share of the total duration weighted by its length,
+with a little extra time after punctuation. It is good enough for voiceovers
+read at a steady pace; use real word timestamps when you have them.
 """
 
 import re

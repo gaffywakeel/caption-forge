@@ -20,7 +20,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "ruff>=0.6,<1"]
 
 [project.scripts]
 caption-forge = "caption_forge.cli:main"
@@ -31,3 +31,11 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort and bugbear
+select = ["E", "W", "F", "I", "B"]

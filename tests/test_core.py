@@ -3,23 +3,23 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 from caption_forge import (
-    apply_script,
-    compute_stats,
     Cue,
     Word,
+    apply_script,
+    compute_stats,
     estimate_words,
     get_preset,
     group_words,
     load_presets,
+    mask_profanity,
     parse_subtitles,
     parse_words,
-    shift_words,
-    mask_profanity,
     remove_fillers,
+    shift_words,
     strip_punctuation,
     to_ass,
     to_json,
@@ -27,8 +27,8 @@ from caption_forge import (
     to_vtt,
 )
 from caption_forge.cli import main
-from caption_forge.writers import split_lines
 from caption_forge.readers import InputFormatError, read_words
+from caption_forge.writers import split_lines
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -580,7 +580,7 @@ class TwoLineTests(unittest.TestCase):
 
     def test_youtube_ass_uses_backslash_n_in_every_highlight_event(self):
         out = to_ass(self.cue(), get_preset("youtube", highlight_color="FFE000"))
-        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        dialogues = [ln for ln in out.splitlines() if ln.startswith("Dialogue:")]
         self.assertEqual(len(dialogues), 10)
         for line in dialogues:
             self.assertEqual(line.count("\\N"), 1)
@@ -588,9 +588,11 @@ class TwoLineTests(unittest.TestCase):
 
     def test_youtube_ass_without_highlight(self):
         out = to_ass(self.cue(), get_preset("youtube"), highlight=False)
-        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        dialogues = [ln for ln in out.splitlines() if ln.startswith("Dialogue:")]
         self.assertEqual(len(dialogues), 1)
-        self.assertTrue(dialogues[0].endswith("This sentence is long enough\\Nto wrap onto two lines"))
+        self.assertTrue(
+            dialogues[0].endswith("This sentence is long enough\\Nto wrap onto two lines")
+        )
 
     def test_shorts_preset_keeps_one_line(self):
         self.assertNotIn("enough\nto", to_srt(self.cue(), get_preset("shorts")))
@@ -623,14 +625,14 @@ class WriterTests(unittest.TestCase):
     def test_ass_highlight_events(self):
         out = to_ass(self.cues, get_preset("shorts"))
         self.assertIn("PlayResY: 1920", out)
-        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        dialogues = [ln for ln in out.splitlines() if ln.startswith("Dialogue:")]
         self.assertEqual(len(dialogues), 3)  # one per word
         self.assertIn("0:00:00.00,0:00:00.50", dialogues[0])
         self.assertIn("{\\c&H0000E0FF}HI{\\r} THERE", dialogues[0])
 
     def test_ass_no_highlight(self):
         out = to_ass(self.cues, get_preset("shorts"), highlight=False)
-        dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        dialogues = [ln for ln in out.splitlines() if ln.startswith("Dialogue:")]
         self.assertEqual(len(dialogues), 2)
 
     def test_ass_escapes_braces(self):
@@ -694,7 +696,7 @@ class PopAnimationTests(unittest.TestCase):
 
     def dialogues(self, preset, **kwargs):
         out = to_ass(self.cues, preset, **kwargs)
-        return [l for l in out.splitlines() if l.startswith("Dialogue:")]
+        return [ln for ln in out.splitlines() if ln.startswith("Dialogue:")]
 
     def test_shorts_pops_the_active_word(self):
         self.assertEqual(get_preset("shorts").animation, "pop")
@@ -758,7 +760,7 @@ class BoxStyleTests(unittest.TestCase):
 
     def style(self, preset):
         out = to_ass(self.cues, preset)
-        return next(l for l in out.splitlines() if l.startswith("Style: ")).split(",")
+        return next(ln for ln in out.splitlines() if ln.startswith("Style: ")).split(",")
 
     def test_presets_keep_the_outline_by_default(self):
         for name in ("shorts", "reels-lower", "youtube"):
@@ -824,7 +826,7 @@ class EmphasisTests(unittest.TestCase):
 
     def events(self, preset, **kwargs):
         out = to_ass(self.cues, preset, **kwargs)
-        return [l.split(",", 9)[9] for l in out.splitlines() if l.startswith("Dialogue:")]
+        return [ln.split(",", 9)[9] for ln in out.splitlines() if ln.startswith("Dialogue:")]
 
     def test_matching_ignores_case_and_punctuation(self):
         preset = get_preset("reels-lower", emphasis_words=["free"])
@@ -1017,7 +1019,9 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         data = json.loads(out)
         source = read_words(FIXTURES / "whisper.json")
-        self.assertEqual([w["text"] for cue in data for w in cue["words"]], [w.text for w in source])
+        self.assertEqual(
+            [w["text"] for cue in data for w in cue["words"]], [w.text for w in source]
+        )
         for cue in data:
             self.assertEqual(cue["text"], " ".join(w["text"] for w in cue["words"]))
             self.assertEqual(cue["start"], cue["words"][0]["start"])
@@ -1170,7 +1174,7 @@ class CliTests(unittest.TestCase):
                 "convert", str(path), "-f", "ass", "--strip-punctuation"
             )
             self.assertEqual(code, 0)
-            dialogues = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+            dialogues = [ln for ln in out.splitlines() if ln.startswith("Dialogue:")]
             self.assertEqual(len(dialogues), 3)  # one highlight event per word
             self.assertIn("{\\c&H0000E0FF}HELLO{\\r} WORLD", dialogues[0])
             self.assertNotIn("WORLD.", out)
