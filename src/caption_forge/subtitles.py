@@ -58,6 +58,7 @@ def parse_subtitles(text: str) -> List[Word]:
         for i, line in enumerate(lines):
             match = _TIMING_LINE.match(line)
             if match:
+                body = lines[i + 1 :]
                 break
         else:
             continue  # WEBVTT header, NOTE, STYLE, REGION or stray text
@@ -65,7 +66,7 @@ def parse_subtitles(text: str) -> List[Word]:
         end = _seconds(*match.groups()[4:])
         if end < start:
             raise SubtitleFormatError(f"cue ends before it starts: {line.strip()!r}")
-        cue_text = " ".join(_clean(t) for t in lines[i + 1 :])
+        cue_text = " ".join(_clean(t) for t in body)
         words.extend(_cue_words(cue_text, start, end))
     words.sort(key=lambda w: (w.start, w.end))
     return words

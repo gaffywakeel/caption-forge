@@ -6,11 +6,13 @@ Supported shapes (auto-detected):
 * Whisper / faster-whisper: ``{"segments": [{"words": [...]}, ...]}``
 * OpenAI ``verbose_json``:   ``{"words": [{"word": "hi", "start": 0.0, "end": 0.4}, ...]}``
   (any ``segments`` it also returns carry no words and are skipped)
-* WhisperX:                 ``{"word_segments": [{"word": "hi", "start": 0.0, "end": 0.4, "score": 0.9}, ...]}``
-* ElevenLabs Scribe:        ``{"words": [{"text": "hi", "start": 0, "end": 0.4, "type": "word"}, ...]}``
+* WhisperX:
+  ``{"word_segments": [{"word": "hi", "start": 0.0, "end": 0.4, "score": 0.9}, ...]}``
+* ElevenLabs Scribe:
+  ``{"words": [{"text": "hi", "start": 0, "end": 0.4, "type": "word"}, ...]}``
 * Deepgram:                 ``{"results": {"channels": [{"alternatives": [{"words": [...]}]}]}}``
-* AssemblyAI:               ``{"audio_duration": 3, "words": [{"text": "hi", "start": 0, "end": 400}, ...]}``
-  (times in milliseconds)
+* AssemblyAI (times in milliseconds):
+  ``{"audio_duration": 3, "words": [{"text": "hi", "start": 0, "end": 400}, ...]}``
 """
 
 import json

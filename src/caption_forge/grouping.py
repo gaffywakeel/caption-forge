@@ -12,7 +12,10 @@ DEFAULT_FILLERS = ("um", "umm", "uh", "uhh", "uhm", "erm")
 
 # Punctuation that can be dropped from the edges of a displayed word.
 # Symbols that carry meaning, such as "$" in "$5", are left alone.
-_EDGE_PUNCTUATION = ".,!?;:…¿¡\"'“”‘’«»()[]{}<>-—–/\\*_·•。、，．！？：；｡､「」『』（）【】《》〈〉｢｣・･"
+_EDGE_PUNCTUATION = (
+    ".,!?;:…¿¡\"'“”‘’«»()[]{}<>-—–/\\*_·•。"
+    "、，．！？：；｡､「」『』（）【】《》〈〉｢｣・･"
+)
 
 DEFAULT_PROFANITY = (
     "asshole", "assholes", "bastard", "bastards", "bitch", "bitches", "bitching",
