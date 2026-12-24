@@ -20,7 +20,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.6,<1"]
+dev = ["pytest>=7", "ruff>=0.6,<1", "mypy>=1.10,<2"]
 
 [project.scripts]
 caption-forge = "caption_forge.cli:main"
@@ -39,3 +39,9 @@ src = ["src"]
 [tool.ruff.lint]
 # pycodestyle, pyflakes, isort and bugbear
 select = ["E", "W", "F", "I", "B"]
+
+[tool.mypy]
+strict = true
+# The oldest supported Python (see requires-python).
+python_version = "3.9"
+files = ["src"]

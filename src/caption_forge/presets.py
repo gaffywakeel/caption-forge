@@ -87,7 +87,8 @@ PRESETS: Dict[str, Preset] = {
 # Preset fields a preset file may set; the name comes from the file's key.
 _FILE_FIELDS = {f.name: f.type for f in fields(Preset) if f.name != "name"}
 
-_TYPE_NAMES = {int: "a whole number", bool: "true or false", str: "a string"}
+# Keyed by the field annotation, which dataclasses type as Any.
+_TYPE_NAMES: Dict[Any, str] = {int: "a whole number", bool: "true or false", str: "a string"}
 
 
 def _check_value(where: str, key: str, value: Any) -> None:
@@ -135,7 +136,9 @@ def load_presets(path: Union[str, Path]) -> Dict[str, Preset]:
     return loaded
 
 
-def get_preset(name: str, presets: Optional[Mapping[str, Preset]] = None, **overrides) -> Preset:
+def get_preset(
+    name: str, presets: Optional[Mapping[str, Preset]] = None, **overrides: Any
+) -> Preset:
     """Look up ``name`` in ``presets`` (default: the built-in ones) and apply overrides."""
     available = PRESETS if presets is None else presets
     try:

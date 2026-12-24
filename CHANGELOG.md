@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI type-checks `src/` with mypy in strict mode (`mypy`, configured in `pyproject.toml` and included in the `dev` extra) (#25)
 - CI lints the code with ruff (`ruff check .`, configured in `pyproject.toml` and included in the `dev` extra) (#24)
 - `docs/usage.md` covers ffmpeg burn-in (fonts dir, paths, SRT/VTT, soft subtitles), importing SRT into CapCut, Premiere and DaVinci Resolve, and Blender's VSE; linked from the README (#23)
 - `caption-forge stats words.json` prints word and cue counts, words per minute, the longest and shortest cue and gaps over 1 s, using the same grouping options as `convert`; `compute_stats()` in the API (#22)
