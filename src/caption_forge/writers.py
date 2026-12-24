@@ -1,7 +1,7 @@
 """Serialise cues to SRT, WebVTT, Advanced SubStation Alpha (ASS) and JSON."""
 
 import json
-from typing import Callable, Dict, FrozenSet, Iterable, List, Sequence
+from typing import Callable, Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple
 
 from .grouping import _strip_word_edges
 from .models import Cue
@@ -75,7 +75,7 @@ def split_lines(texts: Sequence[str], max_lines: int, max_chars: int) -> List[Li
     if max_lines < 2 or len(texts) < 2 or len(join_words(texts)) <= max_chars / 2:
         return [indexes]
 
-    def key(k: int):
+    def key(k: int) -> Tuple[int, bool]:
         top, bottom = len(join_words(texts[:k])), len(join_words(texts[k:]))
         return (max(top, bottom), top > bottom)
 
@@ -83,7 +83,7 @@ def split_lines(texts: Sequence[str], max_lines: int, max_chars: int) -> List[Li
     return [indexes[:k], indexes[k:]]
 
 
-def _plain_text(cue: Cue, preset: Preset = None) -> str:
+def _plain_text(cue: Cue, preset: Optional[Preset] = None) -> str:
     texts = [w.text.upper() if preset and preset.uppercase else w.text for w in cue.words]
     if preset is None:
         return join_words(texts)
@@ -91,7 +91,7 @@ def _plain_text(cue: Cue, preset: Preset = None) -> str:
     return "\n".join(join_words([texts[i] for i in line]) for line in lines)
 
 
-def to_srt(cues: Sequence[Cue], preset: Preset = None) -> str:
+def to_srt(cues: Sequence[Cue], preset: Optional[Preset] = None) -> str:
     blocks = []
     for i, cue in enumerate(cues, start=1):
         text = _plain_text(cue, preset)
@@ -99,7 +99,7 @@ def to_srt(cues: Sequence[Cue], preset: Preset = None) -> str:
     return "\n".join(blocks)
 
 
-def to_vtt(cues: Sequence[Cue], preset: Preset = None) -> str:
+def to_vtt(cues: Sequence[Cue], preset: Optional[Preset] = None) -> str:
     lines = ["WEBVTT", ""]
     for cue in cues:
         text = _plain_text(cue, preset)
@@ -107,7 +107,7 @@ def to_vtt(cues: Sequence[Cue], preset: Preset = None) -> str:
     return "\n".join(lines)
 
 
-def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -> str:
+def to_ass(cues: Sequence[Cue], preset: Optional[Preset] = None, highlight: bool = True) -> str:
     """ASS with optional active-word highlighting (one event per spoken word)."""
     p = preset or get_preset("shorts")
     if p.box:
@@ -196,7 +196,7 @@ def to_ass(cues: Sequence[Cue], preset: Preset = None, highlight: bool = True) -
     return "\n".join(header + events) + "\n"
 
 
-def to_json(cues: Sequence[Cue], preset: Preset = None) -> str:
+def to_json(cues: Sequence[Cue], preset: Optional[Preset] = None) -> str:
     """JSON for web players: ``[{start, end, text, words: [{text, start, end}]}]``.
 
     Times are seconds rounded to milliseconds. The preset only sets the casing;

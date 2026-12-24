@@ -16,6 +16,7 @@ from .grouping import (
     remove_fillers,
     strip_punctuation,
 )
+from .models import Cue, Word
 from .presets import ANIMATIONS, PRESETS, Preset, get_preset, load_presets
 from .readers import InputFormatError, parse_text, read_words
 from .stats import compute_stats, format_stats
@@ -188,7 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _resolve_format(args: argparse.Namespace) -> str:
     if args.format:
-        return args.format
+        return str(args.format)
     if args.output:
         ext = Path(args.output).suffix.lstrip(".").lower()
         if ext in WRITERS:
@@ -233,7 +234,7 @@ def _select_preset(args: argparse.Namespace) -> Tuple[str, Dict[str, Preset]]:
     return name, {**PRESETS, **loaded}
 
 
-def _build_cues(words, args: argparse.Namespace):
+def _build_cues(words: List[Word], args: argparse.Namespace) -> Tuple[Preset, List[Cue]]:
     """The preset and the grouped, cleaned-up cues for ``words``."""
     uppercase = None if args.case is None else args.case == "upper"
     name, presets = _select_preset(args)
@@ -270,7 +271,7 @@ def _build_cues(words, args: argparse.Namespace):
     return preset, cues
 
 
-def _render(words, args: argparse.Namespace) -> str:
+def _render(words: List[Word], args: argparse.Namespace) -> str:
     preset, cues = _build_cues(words, args)
     fmt = _resolve_format(args)
     if fmt == "ass":

@@ -17,7 +17,7 @@ Supported shapes (auto-detected):
 
 import json
 from pathlib import Path
-from typing import Any, Iterable, List, Union
+from typing import Any, Dict, Iterable, List, Union
 
 from .models import Word
 from .subtitles import SubtitleFormatError, parse_subtitles
@@ -114,7 +114,7 @@ def _deepgram_words(results: Any) -> List[Any]:
     ]
 
 
-def _is_assemblyai(data: dict) -> bool:
+def _is_assemblyai(data: Dict[str, Any]) -> bool:
     """AssemblyAI transcripts carry ``audio_duration``, or an ``id`` and ``status``."""
     return "audio_duration" in data or ("id" in data and "status" in data)
 
