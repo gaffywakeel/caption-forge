@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Pushing a `v*` tag builds the package and publishes it to PyPI with trusted publishing; the one-time PyPI setup and release steps are in CONTRIBUTING.md (#26)
 - CI type-checks `src/` with mypy in strict mode (`mypy`, configured in `pyproject.toml` and included in the `dev` extra) (#25)
 - CI lints the code with ruff (`ruff check .`, configured in `pyproject.toml` and included in the `dev` extra) (#24)
 - `docs/usage.md` covers ffmpeg burn-in (fonts dir, paths, SRT/VTT, soft subtitles), importing SRT into CapCut, Premiere and DaVinci Resolve, and Blender's VSE; linked from the README (#23)
