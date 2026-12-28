@@ -38,7 +38,7 @@ def _word_from_dict(item: Any, index: int) -> Word:
         end = float(item["end"])
     except (KeyError, TypeError, ValueError) as exc:
         raise InputFormatError(f"word #{index} needs numeric 'start' and 'end'") from exc
-    return Word(text=str(text).strip(), start=start, end=end)
+    return Word(text=" ".join(str(text).split()), start=start, end=end)
 
 
 def _is_number(value: Any) -> bool:
@@ -132,6 +132,21 @@ def _ms_to_seconds(items: List[Any]) -> List[Any]:
     return converted
 
 
+def _segment_words(segments: Any) -> List[Any]:
+    """Flatten Whisper segments, allowing segments with no word timings."""
+    if not isinstance(segments, list):
+        raise InputFormatError("'segments' is not a list")
+    words = []
+    for i, segment in enumerate(segments):
+        if not isinstance(segment, dict):
+            raise InputFormatError(f"segment #{i} is not an object")
+        items = segment.get("words", [])
+        if not isinstance(items, list):
+            raise InputFormatError(f"segment #{i} 'words' is not a list")
+        words.extend(items)
+    return words
+
+
 def _iter_raw_words(data: Any) -> Iterable[Any]:
     if isinstance(data, list):
         return data
@@ -141,15 +156,17 @@ def _iter_raw_words(data: Any) -> Iterable[Any]:
         if isinstance(data.get("word_segments"), list):
             # WhisperX also writes "segments"; its flat word list is simpler.
             return _fill_missing_times(data["word_segments"])
+        if "words" in data and not isinstance(data["words"], list):
+            raise InputFormatError("'words' is not a list")
         if "segments" in data:
-            seg_words = [w for seg in data["segments"] for w in seg.get("words", [])]
+            seg_words = _segment_words(data["segments"])
             # OpenAI verbose_json with word *and* segment granularities puts the
             # words at the top level and leaves the segments without any.
-            if seg_words or not isinstance(data.get("words"), list):
+            if seg_words or "words" not in data:
                 return seg_words
-        if isinstance(data.get("words"), list) and _is_assemblyai(data):
-            return _ms_to_seconds(data["words"])
         if "words" in data:
+            if _is_assemblyai(data):
+                return _ms_to_seconds(data["words"])
             # ElevenLabs Scribe marks spacing/audio events; keep only real words.
             return [
                 w

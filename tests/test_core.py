@@ -172,6 +172,27 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(InputFormatError):
             parse_words([{"text": "x", "start": "soon", "end": 1}])
 
+    def test_invalid_word_containers(self):
+        for data in (
+            {"segments": None},
+            {"segments": {}},
+            {"segments": ["abc"]},
+            {"segments": [{"words": None}]},
+            {"segments": [{"words": ""}]},
+            {"segments": [], "words": None},
+            {"words": {}},
+        ):
+            with self.subTest(data=data), self.assertRaises(InputFormatError):
+                parse_words(data)
+
+    def test_whitespace_in_a_word_stays_on_one_ass_line(self):
+        ws = parse_words([{"word": "  two\r\n \tlines ", "start": 0, "end": 1}])
+        self.assertEqual(ws, [Word("two lines", 0, 1)])
+        ass = to_ass(group_words(ws))
+        events = [line for line in ass.splitlines() if line.startswith("Dialogue:")]
+        self.assertEqual(len(events), 1)
+        self.assertIn("two lines", events[0].lower())
+
     def test_negative_duration_rejected(self):
         with self.assertRaises(ValueError):
             Word("x", 2.0, 1.0)
@@ -1134,6 +1155,15 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(code, 0)
             self.assertIn("WELCOME TO", dest.read_text(encoding="utf-8"))
+
+    def test_malformed_word_lists_report_a_single_error(self):
+        for data in ({"segments": ["abc"]}, {"words": None}):
+            with self.subTest(data=data):
+                code, out, err = self.run_cli_stdin(json.dumps(data), "convert", "-")
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertEqual(len(err.splitlines()), 1)
+                self.assertTrue(err.startswith("caption-forge: error: "))
 
     def test_convert_bad_stdin_names_stdin(self):
         code, _, err = self.run_cli_stdin("{not json", "convert", "-")
