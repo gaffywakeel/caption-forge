@@ -1,5 +1,6 @@
 """Group words into on-screen cues."""
 
+import math
 import re
 from typing import Iterable, List, Sequence, Set
 
@@ -60,6 +61,8 @@ def group_words(
         raise ValueError("max_words must be at least 1")
     if max_chars < 1:
         raise ValueError("max_chars must be at least 1")
+    if not math.isfinite(max_gap) or max_gap < 0:
+        raise ValueError("max_gap must be a finite number 0 or more")
     if not min_duration >= 0:
         raise ValueError("min_duration must be 0 or more")
 

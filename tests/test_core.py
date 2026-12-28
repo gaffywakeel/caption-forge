@@ -964,6 +964,40 @@ class PresetFileTests(unittest.TestCase):
         for name in ("shorts", "youtube", "brand", "podcast"):
             self.assertIn(name, out)
 
+    def test_invalid_style_flags_do_not_write_captions(self):
+        for flag, value in [
+            ("--highlight-color", "zzzzzz"), ("--box-color", "##112233"),
+            ("--emphasis-color", "12345"), ("--font-size", "0"), ("--font-size", "-5"),
+            ("--max-gap", "-1"), ("--max-gap", "nan"), ("--max-gap", "inf"),
+        ]:
+            with self.subTest(flag=flag, value=value):
+                code, out, err = self.convert(flag, value)
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn(flag[2:], err.replace("_", "-"))
+
+    def test_invalid_preset_styles_name_the_setting(self):
+        for key, value in [
+            ("primary_color", "12345G"), ("highlight_color", "#12345"),
+            ("outline_color", "##FFFFFF"), ("box_color", "00000Z"),
+            ("emphasis_color", "1234567"), ("font_size", -1), ("width", 0),
+            ("height", -1), ("outline", -1), ("shadow", -1), ("margin_v", -1),
+        ]:
+            with self.subTest(key=key):
+                path = self.write({"brand": {key: value}})
+                code, out, err = self.convert("--preset-file", path)
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn(key, err)
+
+    def test_zero_gap_and_padding_and_mixed_case_colour(self):
+        path = self.write({"brand": {"outline": 0, "shadow": 0, "margin_v": 0}})
+        code, out, err = self.convert(
+            "--preset-file", path, "--max-gap", "0", "--highlight-color", "#aAbB01",
+        )
+        self.assertEqual(code, 0, err)
+        self.assertIn("&H0001BBAA", out)
+
     def test_bad_files_give_clear_errors(self):
         cases = [
             ({"a": {"fnt": "x"}}, "unknown key 'fnt'"),

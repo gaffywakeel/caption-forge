@@ -1,6 +1,7 @@
 """Named style presets for ASS output and default grouping."""
 
 import json
+import re
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, Union
@@ -44,6 +45,17 @@ class Preset:
         # Accept any iterable (a list from the CLI or a JSON preset) but store a tuple
         # so the frozen preset stays hashable.
         object.__setattr__(self, "emphasis_words", _word_tuple(self.emphasis_words))
+        for key in (
+            "primary_color", "highlight_color", "outline_color", "box_color", "emphasis_color",
+        ):
+            if not re.fullmatch(r"#?[0-9a-fA-F]{6}", getattr(self, key)):
+                raise ValueError(f"{key} must be 6 hex digits with an optional leading #")
+        for key in ("width", "height", "font_size"):
+            if getattr(self, key) <= 0:
+                raise ValueError(f"{key} must be positive")
+        for key in ("outline", "shadow", "margin_v"):
+            if getattr(self, key) < 0:
+                raise ValueError(f"{key} must be 0 or more")
         if self.max_lines not in (1, 2):
             raise ValueError(f"max_lines must be 1 or 2, got {self.max_lines!r}")
         if self.animation not in ANIMATIONS:
