@@ -69,7 +69,7 @@ caption-forge convert voiceover.json -o captions.ass
 | `--script PATH` | (`convert` only) The script that was read out: captions take its spelling and punctuation and keep the input's timings. See [Correcting a transcription](#correcting-a-transcription-with-your-script) |
 | `--max-words`, `--max-chars` | Cue size limits (each preset has its own defaults) |
 | `--max-lines 1\|2` | `2` breaks a cue longer than half of `--max-chars` into two balanced lines (`youtube` uses 2, the vertical presets 1) |
-| `--max-gap` | A silence longer than this many seconds starts a new cue (default 0.6) |
+| `--max-gap` | A silence longer than this many seconds starts a new cue. Use a finite, non-negative number (default 0.6). |
 | `--min-duration SECONDS` | A cue shorter than this joins the cue before or after it when the word, character and silence limits allow; otherwise it stays on screen longer, up to this length but never past the next cue (default 0.3, `0` turns it off) |
 | `--offset SECONDS` | Shift every caption by this many seconds, for example `-1.5` when the video was trimmed. Times stop at 0, and words that would end before 0 are dropped |
 | `--font`, `--font-size`, `--highlight-color` | Style overrides for ASS output (colour is RGB hex) |
@@ -105,7 +105,9 @@ Settings are `Preset` fields: `width`, `height`, `font`, `font_size`, `bold`,
 `primary_color`, `highlight_color`, `outline_color`, `outline`, `shadow`, `alignment`
 (ASS numpad position), `margin_v`, `uppercase`, `max_words`, `max_chars`, `max_lines`,
 `animation`, `box`, `box_color`, `box_opacity`, `emphasis_words` (a list of strings) and
-`emphasis_color`. Colours are RGB hex strings. A setting you leave out takes the `Preset`
+`emphasis_color`. Use six RGB hex digits for colours, with an optional leading `#`.
+Width, height and font size must be positive. Outline, shadow and vertical margin can be
+zero or greater. A setting you leave out takes the `Preset`
 default, which is the `shorts` look without the pop animation. Unknown keys and values of
 the wrong type are errors.
 
