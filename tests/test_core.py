@@ -622,6 +622,18 @@ class WriterTests(unittest.TestCase):
         self.assertTrue(out.startswith("WEBVTT\n\n"))
         self.assertIn("00:00:00.000 --> 00:00:01.250\nhi there", out)
 
+    def test_vtt_escapes_cue_text_for_round_trip(self):
+        cue = Cue(words(("<b>", 0, 0.5), ("&", 0.5, 1), ('"&lt;"', 1, 2)))
+        out = to_vtt([cue])
+        self.assertIn('&lt;b&gt; &amp; "&amp;lt;"', out)
+        self.assertEqual([w.text for w in parse_subtitles(out)], [w.text for w in cue.words])
+
+    def test_other_formats_keep_literal_ampersands_and_angle_brackets(self):
+        cues = [Cue(words(("<b>", 0, 1), ("&", 1, 2)))]
+        self.assertIn("<b> &", to_srt(cues))
+        self.assertIn("<b> &", to_ass(cues, get_preset("youtube"), highlight=False))
+        self.assertEqual(json.loads(to_json(cues))[0]["text"], "<b> &")
+
     def test_ass_highlight_events(self):
         out = to_ass(self.cues, get_preset("shorts"))
         self.assertIn("PlayResY: 1920", out)
@@ -1079,7 +1091,11 @@ class CliTests(unittest.TestCase):
         code, out, _ = self.run_cli("convert", str(FIXTURES / "sample.srt"), "-f", "vtt")
         self.assertEqual(code, 0)
         self.assertTrue(out.startswith("WEBVTT"))
-        self.assertIn("FISH & CHIPS!", out)
+        self.assertIn("FISH &amp; CHIPS!", out)
+        self.assertEqual(
+            [w.text for w in parse_subtitles(out)],
+            ["HELLO", "THERE,", "FRIEND.", "FISH", "&", "CHIPS!"],
+        )
 
     def test_min_duration_option(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,5 +1,6 @@
 """Serialise cues to SRT, WebVTT, Advanced SubStation Alpha (ASS) and JSON."""
 
+import html
 import json
 from typing import Callable, Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple
 
@@ -102,7 +103,7 @@ def to_srt(cues: Sequence[Cue], preset: Optional[Preset] = None) -> str:
 def to_vtt(cues: Sequence[Cue], preset: Optional[Preset] = None) -> str:
     lines = ["WEBVTT", ""]
     for cue in cues:
-        text = _plain_text(cue, preset)
+        text = html.escape(_plain_text(cue, preset), quote=False)
         lines += [f"{_clock(cue.start, '.')} --> {_clock(cue.end, '.')}", text, ""]
     return "\n".join(lines)
 
