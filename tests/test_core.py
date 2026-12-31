@@ -1005,6 +1005,40 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("WELCOME TO", out)
 
+    def test_ass_position_and_vertical_margin(self):
+        cases = [
+            ([], 5, 0),
+            (["--position", "top"], 8, 60),
+            (["--position", "bottom"], 2, 60),
+            (["--preset", "youtube", "--position", "middle"], 5, 60),
+            (["--preset", "reels-lower", "--position", "top"], 8, 420),
+            (["--position", "bottom", "--margin-v", "0"], 2, 0),
+            (["--margin-v", "75"], 5, 75),
+        ]
+        for flags, alignment, margin in cases:
+            with self.subTest(flags=flags):
+                code, out, _ = self.run_cli(
+                    "convert", str(FIXTURES / "whisper.json"), "-f", "ass", *flags
+                )
+                self.assertEqual(code, 0)
+                self.assertIn(f",{alignment},60,60,{margin},1\n", out)
+
+    def test_script_overrides_ass_position_and_margin(self):
+        code, out, _ = self.run_cli_stdin(
+            "Hello", "script", "-", "-d", "2", "-f", "ass",
+            "--position", "top", "--margin-v", "80",
+        )
+        self.assertEqual(code, 0)
+        self.assertIn(",8,60,60,80,1\n", out)
+
+    def test_negative_vertical_margin_is_rejected(self):
+        code, out, err = self.run_cli(
+            "convert", str(FIXTURES / "whisper.json"), "-f", "ass", "--margin-v", "-1"
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("--margin-v", err)
+
     def test_format_from_extension(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "out.ass"

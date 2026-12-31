@@ -3,6 +3,7 @@
 import argparse
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -21,6 +22,8 @@ from .presets import ANIMATIONS, PRESETS, Preset, get_preset, load_presets
 from .readers import InputFormatError, parse_text, read_words
 from .stats import compute_stats, format_stats
 from .writers import WRITERS
+
+_ASS_ALIGNMENTS = {"top": 8, "middle": 5, "bottom": 2}
 
 
 def _finite_float(text: str) -> float:
@@ -65,6 +68,8 @@ def _add_output_args(p: argparse.ArgumentParser) -> None:
     )
     p.add_argument("--font", help="override the preset font (ASS)")
     p.add_argument("--font-size", type=int, help="override the preset font size (ASS)")
+    p.add_argument("--position", choices=_ASS_ALIGNMENTS, help="vertical caption position (ASS)")
+    p.add_argument("--margin-v", type=int, metavar="PIXELS", help="vertical margin in pixels (ASS)")
     p.add_argument("--highlight-color", help="RGB hex for the active word (ASS)")
     p.add_argument("--no-highlight", action="store_true", help="disable word highlighting (ASS)")
     p.add_argument(
@@ -238,11 +243,15 @@ def _build_cues(words: List[Word], args: argparse.Namespace) -> Tuple[Preset, Li
     """The preset and the grouped, cleaned-up cues for ``words``."""
     uppercase = None if args.case is None else args.case == "upper"
     name, presets = _select_preset(args)
+    if args.margin_v is not None and args.margin_v < 0:
+        raise ValueError("--margin-v must be non-negative")
     preset = get_preset(
         name,
         presets,
         font=args.font,
         font_size=args.font_size,
+        alignment=_ASS_ALIGNMENTS.get(args.position),
+        margin_v=args.margin_v,
         highlight_color=args.highlight_color,
         uppercase=uppercase,
         max_words=args.max_words,
@@ -255,6 +264,9 @@ def _build_cues(words: List[Word], args: argparse.Namespace) -> Tuple[Preset, Li
         emphasis_words=_emphasis_words(args),
         emphasis_color=args.emphasis_color,
     )
+    if args.position in ("top", "bottom") and args.margin_v is None and preset.margin_v == 0:
+        # Give centred presets the same edge clearance as the horizontal margins.
+        preset = replace(preset, margin_v=60)
     cues = group_words(
         words,
         max_words=preset.max_words,

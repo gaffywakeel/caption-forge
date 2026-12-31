@@ -73,6 +73,8 @@ caption-forge convert voiceover.json -o captions.ass
 | `--min-duration SECONDS` | A cue shorter than this joins the cue before or after it when the word, character and silence limits allow; otherwise it stays on screen longer, up to this length but never past the next cue (default 0.3, `0` turns it off) |
 | `--offset SECONDS` | Shift every caption by this many seconds, for example `-1.5` when the video was trimmed. Times stop at 0, and words that would end before 0 are dropped |
 | `--font`, `--font-size`, `--highlight-color` | Style overrides for ASS output (colour is RGB hex) |
+| `--position top\|middle\|bottom` | Place ASS captions at the top, middle or bottom centre. Moving to the top or bottom uses a 60 px margin if the preset has no vertical margin. |
+| `--margin-v PIXELS` | Override the ASS vertical margin. Use `0` to place captions flush with the edge. Negative values are rejected. |
 | `--no-highlight` | One static event per cue instead of per-word highlighting |
 | `--animate pop\|none` | `pop` briefly scales the spoken word to 115% and back (about 160 ms) in ASS output; `shorts` pops by default, `--animate none` turns it off. `--no-highlight` turns it off too |
 | `--box`, `--box-color`, `--box-opacity PERCENT` | Draw a box behind the text instead of an outline (ASS `BorderStyle=3`), for captions over busy footage. The colour is RGB hex (default `000000`), the opacity runs from 0 (clear) to 100 (solid, default 60), and the preset's outline width becomes the box padding. Preset fields: `box`, `box_color`, `box_opacity` |
