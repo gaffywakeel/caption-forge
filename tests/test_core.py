@@ -467,6 +467,13 @@ class ApplyScriptTests(unittest.TestCase):
 
 
 class AlignTests(unittest.TestCase):
+    def test_nonfinite_script_times_are_rejected(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaisesRegex(ValueError, "duration"):
+                estimate_words("hello", value)
+            with self.assertRaisesRegex(ValueError, "lead_in"):
+                estimate_words("hello", 3.0, lead_in=value)
+
     def test_spans_full_duration(self):
         ws = estimate_words("Hello there, how are you today?", 5.0, lead_in=0.5)
         self.assertEqual(ws[0].start, 0.5)

@@ -9,6 +9,7 @@ with a little extra time after punctuation. It is good enough for voiceovers
 read at a steady pace; use real word timestamps when you have them.
 """
 
+import math
 import re
 from difflib import SequenceMatcher
 from typing import List, Tuple
@@ -36,9 +37,9 @@ def _tokens(script: str) -> List[str]:
 
 def estimate_words(script: str, duration: float, lead_in: float = 0.0) -> List[Word]:
     """Spread the words of ``script`` across ``duration`` seconds."""
-    if duration <= 0:
-        raise ValueError("duration must be positive")
-    if lead_in < 0 or lead_in >= duration:
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("duration must be positive and finite")
+    if not 0 <= lead_in < duration:
         raise ValueError("lead_in must be between 0 and duration")
 
     tokens = _tokens(script)
