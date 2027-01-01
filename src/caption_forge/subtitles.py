@@ -17,7 +17,8 @@ from .models import Word
 # "00:01:02,500" (SRT), "00:01:02.500" or "01:02.500" (VTT).
 _TIME = r"(?:(\d+):)?(\d{1,2}):(\d{2})[,.](\d{1,3})"
 _TIMING_LINE = re.compile(rf"^\s*{_TIME}\s*-->\s*{_TIME}")
-_TAG = re.compile(r"<[^>]*>")  # <i>, <b>, <c.yellow>, <v Bob>, <00:00:01.000>
+# Strip tags and WebVTT timestamps, leaving comparisons like "2 < 3 and 5 > 4".
+_TAG = re.compile(r"<(?:/?[a-zA-Z]|[0-9]+:)[^<>]*>")
 _ASS_OVERRIDE = re.compile(r"\{\\[^}]*\}")  # {\an8} and friends, common in SRT
 
 
