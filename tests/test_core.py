@@ -516,6 +516,10 @@ class SubtitleInputTests(unittest.TestCase):
         # Same weighting as the script estimator: longer words get more time.
         self.assertGreater(ws[0].end - ws[0].start, ws[4].end - ws[4].start)
 
+    def test_comparisons_survive_next_to_subtitle_markup(self):
+        ws = parse_subtitles("1\n00:00:00,000 --> 00:00:02,000\n<i>2 < 3 and 5 > 4</i>\n")
+        self.assertEqual([w.text for w in ws], "2 < 3 and 5 > 4".split())
+
     def test_vtt_matches_srt(self):
         self.assertEqual(read_words(FIXTURES / "sample.vtt"), read_words(FIXTURES / "sample.srt"))
 
